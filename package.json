@@ -1,0 +1,28 @@
+{
+  "name": "tomato-live",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch --import tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@fastify/swagger": "9.10.0",
+    "@fastify/swagger-ui": "6.1.5",
+    "fastify": "5.12.10"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
