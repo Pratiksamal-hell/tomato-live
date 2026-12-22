@@ -1,3 +1,4 @@
+import {registerSupport} from "./support.js";
 import {registerTracking} from "./tracking.js";
 import {registerRiders} from "./riders.js";
 import { registerOrders, OrderError } from "./orders.js";
@@ -46,8 +47,8 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
       components: {securitySchemes: {bearerAuth: {type:"http",scheme:"bearer",bearerFormat:"JWT"}}},
       info: {
         title: "Tomato Live",
-        version: "0.6.0",
-        description: "Orders, payments, rider dispatch and live customer tracking."
+        version: "0.7.0",
+        description: "Orders, payments, rider dispatch live tracking and order support."
       }
     }
   });
@@ -101,6 +102,7 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
   });
   const authorize = registerAuth(app, auth);
   registerTracking(app,authorize,auth);
+  registerSupport(app,authorize,auth);
   registerOrders(app, authorize, auth);
   const worker=auth?.dispatch;
   registerRiders(app,authorize,worker);

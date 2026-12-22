@@ -1,6 +1,6 @@
 {
   "name": "tomato-live",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,7 +18,8 @@
     "eval:check": "node scripts/check.mjs",
     "orders:check": "node --env-file=.env scripts/orders.mjs",
     "dispatch:check": "node --env-file=.env scripts/dispatch.mjs",
-    "track:check": "node --env-file=.env scripts/track.mjs"
+    "track:check": "node --env-file=.env scripts/track.mjs",
+    "support:check": "node --env-file=.env scripts/support.mjs"
   },
   "dependencies": {
     "@fastify/swagger": "9.10.0",
