@@ -11,6 +11,7 @@ Use `http://127.0.0.1:3000` for local checks. Send JSON with `Content-Type: appl
 | GET | `/health` | Public process liveness |
 | GET | `/ready` | Public migration marker and Redis PING, cached for 15 seconds |
 | POST | `/api/eval/actors` | Public when evaluation is enabled. Creates synthetic identities |
+| GET | `/api/admin/dispatch` | Admin only. Aggregate counts of pending, due, processing and expired-lease jobs |
 | GET | `/api/auth/me` | Current authenticated identity |
 | GET | `/api/riders/{id}/profile` | Rider's own capacity and availability |
 | POST | `/api/orders` | Customer creates an order with an Idempotency-Key |
@@ -71,7 +72,7 @@ const response = await fetch("http://127.0.0.1:3000/api/payments/webhook", {
 console.log(response.status, await response.json());
 ```
 
-The server accepts timestamps within 300 seconds of its clock. Send the exact signed bytes. A duplicate event ID returns HTTP 409. A payment.failed event can later be followed by a distinct success event.
+A missing or invalid signature or an absolute timestamp difference greater than 300 seconds returns HTTP 401 (INVALID_SIGNATURE). The boundary is inclusive. Send the exact signed bytes. A duplicate event ID returns HTTP 409. A payment.failed event can later be followed by a distinct success event.
 
 ### 4. Dispatch and deliver
 

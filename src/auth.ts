@@ -155,5 +155,22 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
     const row=(await db.query("SELECT id,capacity,is_available FROM riders WHERE id=$1",[actor.id])).rows[0];
     return row??failure(req,reply,404,"PROFILE_MISSING");
   });
+  const countSchema={type:"integer",minimum:0};
+  app.get("/api/admin/dispatch",{schema:{
+    tags:["Operations"],security:bearer,summary:"Read dispatch queue counts (admin only)",
+    description:"Point-in-time job counts. Due and expired leases are subsets of pending and processing respectively.",
+    response:{200:{type:"object",properties:{pending:countSchema,due:countSchema,
+      processing:countSchema,expired_leases:countSchema}}}
+  }},async(req,reply)=>{
+    const admin=await authorize(req,reply,["ADMIN"]);
+    if(!admin||!db)return reply;
+    const result=await db.query(`SELECT
+      count(*) FILTER (WHERE status='PENDING')::int AS pending,
+      count(*) FILTER (WHERE status='PENDING' AND available_at<=statement_timestamp())::int AS due,
+      count(*) FILTER (WHERE status='PROCESSING')::int AS processing,
+      count(*) FILTER (WHERE status='PROCESSING' AND lease_until<=statement_timestamp())::int AS expired_leases
+      FROM dispatch_jobs WHERE status IN ('PENDING','PROCESSING')`,[]);
+    return result.rows[0];
+  });
   return authorize;
 }

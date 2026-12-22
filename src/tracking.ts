@@ -13,6 +13,10 @@ export function km(a:Point,b:Point){
     Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((a.lng-b.lng)*rad/2)**2;
   return 12742*Math.asin(Math.sqrt(Math.min(1,h)));
 }
+export function etaMinutes(seconds:number|null){
+  if(seconds===null||seconds===0)return seconds;
+  return Math.max(1,Math.round(seconds/60));
+}
 export function snapshot(o:Row,fix?:Fix,now=Date.now()){
   const status=String(o.status);
   const done=status==="DELIVERED"||status==="CANCELLED";
@@ -29,7 +33,7 @@ export function snapshot(o:Row,fix?:Fix,now=Date.now()){
   }
   return {order_id:o.id,status,rider_id,rider_location:live?
     {lat:live.lat,lng:live.lng,updated_at:new Date(live.seen).toISOString()}:null,
-    eta_seconds,eta_minutes:eta_seconds===null?null:Math.ceil(eta_seconds/60)};
+    eta_seconds,eta_minutes:etaMinutes(eta_seconds)};
 }
 
 type Client={rider:string|null,id:string,owner:string,out:ServerResponse,expires:number,last:string,sent:number};

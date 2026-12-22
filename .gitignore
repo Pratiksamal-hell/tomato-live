@@ -79,3 +79,6 @@ temp/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local delivery replay reports
+/delivery-*.json

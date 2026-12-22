@@ -33,7 +33,7 @@ npm ci
 npm run check
 ```
 
-The check runs TypeScript validation, Vitest and the production build. The v0.8.1 review passed 82 tests across 12 files. Database-backed tests use PGlite.
+The check runs TypeScript validation, Vitest and the production build. The v0.8.2 review passed 89 tests across 13 files. Database-backed tests use PGlite.
 
 ### Start the full workflow
 
@@ -87,6 +87,27 @@ A ready service reports both storage checks as true. Open [local Swagger UI](htt
 
 Run one profile at a time. Large runs consume hosted quotas. Separate local and hosted storage to prevent workers from competing for the same jobs.
 
+## Payment webhook behavior
+
+Send the signed JSON bytes to `POST /api/payments/webhook`. The signature covers the timestamp, a dot and the exact body. See the [signing example](docs/api.md) and [Swagger](https://tomato-live-2wor.onrender.com/docs/).
+
+| HTTP | Code | Meaning |
+|---|---|---|
+| 200 | received | Recorded event. Check ignored for a redundant state update |
+| 401 | INVALID_SIGNATURE | Missing or invalid signature, or timestamp more than 300 seconds ahead or behind |
+| 409 | EVENT_REPLAY | Previously recorded provider event ID (JSON id). No second payment is applied |
+| 409 | AMOUNT_MISMATCH | Amount differs from the stored order total |
+| 400 | INVALID_EVENT or INVALID_AMOUNT | Invalid signed event or amount |
+| 503 | WEBHOOK_UNCONFIGURED | Signing secret unavailable |
+
+Use a fresh signature when retrying outside the window. Keep the same event ID for the same provider event. The timestamp check runs before duplicate detection.
+
+## Operations and replay
+
+- Run `npm run admin:check` after building and starting the local server. The operator needs database access and the local signing key. A five-minute JWT stays in memory. The script checks the admin identity, reads aggregate counts from `GET /api/admin/dispatch` and removes its temporary account in a finally block. Abrupt termination or database loss may leave a row. The token still expires. A local server on port 3000 must use the same configuration.
+- The public actor generator issues customer, restaurant and rider identities only. Admins can inspect orders and queue counts. They cannot change order status, subscribe to customer streams or perform rider actions. Due jobs are a subset of pending jobs. Expired leases are a subset of processing jobs.
+- Run `npm run replay:check` to record a synthetic delivery through HTTP and SSE. Open [the offline replay](docs/Delivery-Replay.html) from disk and load the generated JSON. [Replay instructions](docs/REPLAY.md) explain the polling interval and scope. Active ETA estimates round to the nearest minute with a minimum of one. Support describes a positive ETA below 60 seconds as less than a minute. Delivered is zero and unavailable is null.
+
 ## Deployment and scope
 
 The service runs as one Node.js process with Fastify and a dispatch worker. Build with `npm ci && npm run build`, run `npm run db:migrate` against the intended database before serving traffic, then start with `npm start`. Render supplies PORT. Leave HOST unset on Render so the process binds to all interfaces.
@@ -107,7 +128,7 @@ Each array in the response contains an actor ID and a 24-hour token. In Swagger'
 
 ## Feature status
 
-These are implementation and local verification results for v0.8.1. Official evaluation is pending.
+These are implementation and local verification results through v0.8.2. Official evaluation is pending.
 
 | ID | Implemented behavior | Verification |
 |---|---|---|
@@ -130,5 +151,7 @@ These are implementation and local verification results for v0.8.1. Official eva
 |---|---|---|
 | 21 Dec 2026 | ChatGPT | Requirement analysis, technical research, architecture evaluation and initial documentation assistance |
 | 22 Dec 2026 | ChatGPT and Codex | Generated and revised backend code, tests, simulator scripts and documentation. Assisted with debugging, performance tuning, isolated test runs, benchmark interpretation and review of deployment evidence. |
+
+The v0.8.2 review also used Codex for admin access, webhook documentation, ETA rounding, replay controls and regression tests.
 
 The developer applied the changes locally, configured the services, ran integration checks and benchmarks, and committed the project to GitHub. At runtime, order support uses the local classifier described in the [architecture](ARCHITECTURE.md).

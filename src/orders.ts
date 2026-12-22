@@ -213,7 +213,7 @@ export function registerOrders(app:FastifyInstance,auth:ReturnType<typeof regist
     body:{type:"object",required:["status"],properties:{status:{type:"string",enum:["ACCEPTED","READY","PICKED_UP","DELIVERED","CANCELLED"]},
       reason:{type:"string",maxLength:500}}},response:{200:orderSchema}
   }},async(req,reply)=>{
-    const actor=await auth(req,reply,all);if(!actor)return reply;
+    const actor=await auth(req,reply,["CUSTOMER","RESTAURANT","RIDER"]);if(!actor)return reply;
     const result=await tx()(db=>change(db,req.params.id,actor,req.body));
     if(req.body.status==="READY")options?.dispatch?.wake();
     return result;
@@ -223,12 +223,26 @@ export function registerOrders(app:FastifyInstance,auth:ReturnType<typeof regist
   app.register(async hooks=>{
     hooks.removeContentTypeParser("application/json");
     hooks.addContentTypeParser("application/json",{parseAs:"buffer"},(_req,body,done)=>done(null,body));
+    const problem=(description:string)=>({
+      description,type:"object",required:["error"],properties:{
+        error:{type:"object",required:["code","message","request_id"],properties:{
+          code:{type:"string"},message:{type:"string"},request_id:{type:"string"}
+        }}
+      }
+    });
     hooks.post<{Body:Buffer}>("/api/payments/webhook",{bodyLimit:16384,schema:{
       tags:["Payments"],summary:"Verify a signed payment event",
-      description:"X-Signature: t=<unix seconds>,v1=<HMAC-SHA256 hex over t.rawBody>. Accepts payment.succeeded and payment.failed.",
+      description:"X-Signature: t=<unix seconds>,v1=<HMAC-SHA256 hex over t.rawBody>. Required. Accepts payment.succeeded and payment.failed. Sign the exact bytes. Timestamp tolerance is 300 seconds in either direction. The JSON id is the provider event ID.",
       headers:{type:"object",properties:{"x-signature":{type:"string"}}},
       body:{description:"Signed JSON",examples:[{id:"evt_1",type:"payment.succeeded",data:{order_id:"replace-with-order-uuid",amount:450}}]},
-      response:{200:{type:"object",properties:{received:{type:"boolean"},ignored:{type:"boolean"}}}}
+      response:{200:{type:"object",properties:{received:{type:"boolean"},ignored:{type:"boolean"}}},
+        400:problem("Malformed event or invalid amount (INVALID_EVENT or INVALID_AMOUNT)."),
+        401:problem("INVALID_SIGNATURE for missing, invalid or more than 300 seconds old or ahead."),
+        404:problem("ORDER_NOT_FOUND for an unknown order."),
+        409:problem("EVENT_REPLAY for a duplicate event ID. No second payment is applied. AMOUNT_MISMATCH for a different total."),
+        415:problem("JSON content type required."),
+        503:problem("WEBHOOK_UNCONFIGURED or DATABASE_UNAVAILABLE.")
+      }
     }},async req=>{
       if(!Buffer.isBuffer(req.body))fail(415,"JSON_REQUIRED");
       const b=verify(req.body,req.headers["x-signature"],options?.paymentSecret??"");

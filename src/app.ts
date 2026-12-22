@@ -48,7 +48,7 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
       components: {securitySchemes: {bearerAuth: {type:"http",scheme:"bearer",bearerFormat:"JWT"}}},
       info: {
         title: "Tomato Live",
-        version: "0.8.1",
+        version: "0.8.2",
         description: "Orders, payments, rider dispatch live tracking, order support and shared rider routes."
       }
     }

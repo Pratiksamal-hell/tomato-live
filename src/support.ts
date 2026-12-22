@@ -48,7 +48,7 @@ function supportTools(db:Database,locations:Locations|undefined,owner:string,id:
     }
     const data=snapshot(order,fix);
     if(data.rider_location)signal="FRESH";
-    return {signal,eta:data.eta_minutes};
+    return {signal,eta:data.eta_minutes,seconds:data.eta_seconds};
   }
   function classify_delay(order:Row,signal:Signal){
     calls.push("classify_delay");
@@ -90,7 +90,8 @@ async function answer(db:Database,locations:Locations|undefined,owner:string,id:
   const parts=[stage];
   if(delay)parts.push(delay.detail);
   else if(intent==="TRACK" && status==="READY")parts.push(order.rider_id?"A rider is assigned.":"No rider is assigned yet.");
-  if(track?.eta)parts.push("Estimated delivery in about "+track.eta+(track.eta===1?" minute.":" minutes."));
+  if(track?.seconds && track.seconds<60)parts.push("Estimated delivery in less than a minute.");
+  else if(track?.eta)parts.push("Estimated delivery in about "+track.eta+(track.eta===1?" minute.":" minutes."));
   else if(track && !["DELIVERED","CANCELLED"].includes(status))parts.push("A delivery estimate is currently unavailable.");
   const mode="local_naive_bayes";
   const response={order_id:order.id,intent,status,answer:intent==="OTHER"?help:parts.join(" "),
