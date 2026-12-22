@@ -40,15 +40,39 @@ const batchSchema={
   type:"object",additionalProperties:false,required:["riders","customers","restaurants","near"],
   properties:{riders:count,customers:count,restaurants:count,rider_capacity:{type:"integer",minimum:1,maximum:100},
     near:{type:"object",required:["lat","lng"],additionalProperties:false,properties:{
-      lat:{type:"number",minimum:-90,maximum:90},lng:{type:"number",minimum:-180,maximum:180}
+      lat:{type:"number",minimum:-85.05112878,maximum:85.05112878},lng:{type:"number",minimum:-180,maximum:180}
     }}}
 };
+
+// Share only pending reads. Never cache an approval across GPS rounds.
+export function riderChecks(db:Database){
+  type Waiter={id:string,resolve:(ok:boolean)=>void,reject:(error:unknown)=>void};
+  let pending:Waiter[]=[];
+  async function flush(){
+    const batch=pending;
+    pending=[];
+    try{
+      const ids=[...new Set(batch.map(w=>w.id))];
+      const result=await db.query(
+        "SELECT id FROM users WHERE id=ANY($1::uuid[]) AND role='RIDER' AND is_active AND is_evaluation",[ids]);
+      const active=new Set(result.rows.map(row=>row.id));
+      for(const w of batch)w.resolve(active.has(w.id));
+    }catch(error){
+      for(const w of batch)w.reject(error);
+    }
+  }
+  return (id:string)=>new Promise<boolean>((resolve,reject)=>{
+    pending.push({id,resolve,reject});
+    if(pending.length===1)setTimeout(flush,5);
+  });
+}
 
 export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
   const db=options?.db;
   const enabled=options?.enabled===true;
   const key=new TextEncoder().encode(options?.secret.trim() ?? "");
   if(enabled && (!db || key.length<32)) throw new Error("Evaluation configuration incomplete");
+  const checkRider=db?riderChecks(db):undefined;
   const limits=new ActorLimits();
   let reset=0, remaining=0;
 
@@ -108,8 +132,10 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
       reply.header("Retry-After",budget.retry);
       failure(req,reply,429,"RATE_LIMITED");return;
     }
-    // Location writes only need a valid owner JWT. Reservations check active status again.
-    if(mode==="ping" && actor.role==="RIDER" && owner===actor.id)return actor;
+    if(mode==="ping" && actor.role==="RIDER" && owner===actor.id && checkRider){
+      try{return await checkRider(actor.id)?actor:reject();}
+      catch{failure(req,reply,503,"AUTH_UNAVAILABLE");return;}
+    }
     const result=await db.query("SELECT id FROM users WHERE id=$1 AND role=$2 AND is_active AND is_evaluation",[actor.id,actor.role]);
     if(!result.rows.length) return reject();
     return actor;

@@ -134,3 +134,27 @@ it("makes a two-drop route visible only to its rider",async()=>{
   expect(route.batched).toBe(true);
   expect(route.stops).toHaveLength(3);
 });
+
+it("rechecks rider activity on every GPS round",async()=>{
+  expect((await ping(a,a)).statusCode).toBe(200);
+  await pg.query("UPDATE users SET is_active=false WHERE id=$1",[a.id]);
+  try{expect((await ping(a,a)).statusCode).toBe(401);}
+  finally{await pg.query("UPDATE users SET is_active=true WHERE id=$1",[a.id]);}
+  expect((await ping(a,a)).statusCode).toBe(200);
+});
+it("defers a failed GEO lookup and recovers with just one offer",async()=>{
+  await pg.query("TRUNCATE orders CASCADE");
+  const id=await ready();
+  const offline=new Dispatcher(pg,transaction,{
+    async ping(){},async nearby(){throw Error("GEO_RESPONSE");}
+  });
+  await offline.batch();
+  expect((await pg.query("SELECT status,lease_token FROM dispatch_jobs WHERE order_id=$1",[id])).rows)
+    .toEqual([{status:"PENDING",lease_token:null}]);
+  expect((await pg.query("SELECT id FROM dispatch_offers WHERE order_id=$1",[id])).rows).toHaveLength(0);
+  await pg.query("UPDATE dispatch_jobs SET available_at=now() WHERE order_id=$1",[id]);
+  points=[{id:a.id,meters:100,seen:Date.now()}];
+  await dispatch.batch();await dispatch.batch();
+  expect((await pg.query("SELECT rider_id FROM dispatch_offers WHERE order_id=$1",[id])).rows)
+    .toEqual([{rider_id:a.id}]);
+});

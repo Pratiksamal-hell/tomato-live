@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 export async function buildApp(logging = false, checks?: {postgres(): Promise<boolean>, redis(): Promise<boolean>, close(): Promise<void>}, auth?: AuthOptions) {
   const app = Fastify({
     logger: logging,
+    ajv: {customOptions: {coerceTypes: false}},
     logController: new LogController({ disableRequestLogging: true }),
     genReqId: () => randomUUID(),
     bodyLimit: 256 * 1024
@@ -47,7 +48,7 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
       components: {securitySchemes: {bearerAuth: {type:"http",scheme:"bearer",bearerFormat:"JWT"}}},
       info: {
         title: "Tomato Live",
-        version: "0.8.0",
+        version: "0.8.1",
         description: "Orders, payments, rider dispatch live tracking, order support and shared rider routes."
       }
     }

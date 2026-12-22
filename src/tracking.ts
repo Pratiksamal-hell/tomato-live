@@ -99,7 +99,7 @@ export function registerTracking(app:FastifyInstance,auth:ReturnType<typeof regi
     if(clients.size && req.method==="POST" && reply.statusCode<300 &&
       /\/(status|accept)$/.test(req.routeOptions.url??""))void refresh();
   });
-  app.get<{Params:{id:string}}>("/api/orders/:id/track",{schema:{
+  app.get<{Params:{id:string}}>("/api/orders/:id/track",{exposeHeadRoute:false,schema:{
     tags:["Tracking"],summary:"Stream your order and rider ETA over SSE",
     description:"Use fetch with the customer Bearer token. Each data frame is a full JSON snapshot with order_id, status, rider_id, rider_location, eta_seconds and eta_minutes. Unavailable estimates are null. Reconnect for the current snapshot. Delivery and cancellation end the stream.",
     security:[{bearerAuth:[]}],params:{type:"object",required:["id"],properties:{id:{type:"string",format:"uuid"}}},
