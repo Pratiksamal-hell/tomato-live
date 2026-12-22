@@ -2,7 +2,7 @@
 
 A food delivery backend that takes an order from a signed payment event to a live delivery update. When two orders compete for the last slot on a rider's route, PostgreSQL decides which reservation wins. Redis finds nearby riders, and a background worker handles offers and timeouts.
 
-[Live API explorer](https://tomato-live-2wor.onrender.com/docs/) · [Readiness](https://tomato-live-2wor.onrender.com/ready) · [API guide](docs/api.md) · [Architecture](docs/architecture.md) · [Benchmark evidence](docs/evidence/README.md)
+[Live API explorer](https://tomato-live-2wor.onrender.com/docs/) · [Readiness](https://tomato-live-2wor.onrender.com/ready) · [API guide](docs/api.md) · [Architecture](ARCHITECTURE.md) · [Benchmark evidence](docs/evidence/README.md)
 
 ## What the simulator measured
 
@@ -94,3 +94,41 @@ The service runs as one Node.js process with Fastify and a dispatch worker. Buil
 Evaluation mode allows public creation of synthetic actors. Use isolated data. Disabling evaluation also disables evaluation token authorization. Request limits reset on process restart. Payment events are simulated, and a refund event records work still required. ETAs use distance and fixed speed assumptions.
 
 [Order support](docs/support.md) · [Batching and limits](docs/bonus.md) · [Security and recovery checks](docs/phase11.md)
+
+## Test identities
+
+Open [Swagger UI](https://tomato-live-2wor.onrender.com/docs/) and use **Try it out** on `POST /api/eval/actors` when evaluation mode is enabled. Use synthetic data only. This creates persistent test records.
+
+```json
+{"customers":1,"restaurants":1,"riders":1,"rider_capacity":2,"near":{"lat":20.2961,"lng":85.8245}}
+```
+
+Each array in the response contains an actor ID and a 24-hour token. In Swagger's **Authorize** dialog, paste the token alone for the role you want to test. Use `GET /api/auth/me` to check the selected identity. Switch identities for customer order creation, restaurant status updates and rider operations. For direct HTTP calls use `Authorization: Bearer <token>`. There are no shared passwords. Keep tokens private. See the [delivery walkthrough](docs/api.md) for payment and tracking.
+
+## Feature status
+
+These are implementation and local verification results for v0.8.1. Official evaluation is pending.
+
+| ID | Implemented behavior | Verification |
+|---|---|---|
+| M1 | JWT role and ownership checks | [Authentication tests](tests/auth.test.ts) |
+| M2 | Order transitions and idempotency | [Order tests](tests/orders.test.ts) |
+| M3 | Redis GEO positions and freshness filtering | [Location tests](tests/location.test.ts) |
+| M4 | Asynchronous dispatch, reservation and expiry | [Dispatch tests](tests/dispatch.test.ts) |
+| M5 | Customer SSE tracking and dynamic ETA | [Tracking run](docs/evidence/tracking.png) |
+| M6 | Signed mock payment events and replay rejection | [Payment checks](scripts/orders.mjs) |
+| M7 | Local intent classifier and read-only order support | [Support run](docs/evidence/support.png) |
+| G1 | Competing orders, capacity checks and timeout recovery | [Dispatch run](docs/evidence/dispatch.png) |
+| G2 | Moving riders and concurrent order simulation | [300-order run](docs/evidence/phase11-result.png) |
+| B1 | Shared pickup and nearest drop first | [Route tests](tests/bonus.test.ts) |
+| B2 | Expanded search under local demand | [Surge check](docs/evidence/bonus.png) |
+| B3 | Per-actor and per-route request budgets | [Rate-limit check](docs/evidence/bonus.png) |
+
+## AI usage log
+
+| Date | Tool | Contribution |
+|---|---|---|
+| 21 Dec 2026 | ChatGPT | Requirement analysis, technical research, architecture evaluation and initial documentation assistance |
+| 22 Dec 2026 | ChatGPT and Codex | Generated and revised backend code, tests, simulator scripts and documentation. Assisted with debugging, performance tuning, isolated test runs, benchmark interpretation and review of deployment evidence. |
+
+The developer applied the changes locally, configured the services, ran integration checks and benchmarks, and committed the project to GitHub. At runtime, order support uses the local classifier described in the [architecture](ARCHITECTURE.md).
