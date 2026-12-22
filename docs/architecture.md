@@ -1,0 +1,75 @@
+# How Tomato Live dispatches an order
+
+[Overview](../README.md) · [HTTP API](api.md)
+
+## Runtime
+
+```mermaid
+flowchart TD
+    C[Customer, restaurant and rider clients] -->|HTTP and Bearer JWT| A[Fastify API]
+    P[Mock payment signer] -->|Signed webhook| A
+    A -->|Orders, assignments and jobs| D[(Neon PostgreSQL)]
+    A -->|GPS updates| G[(Upstash Redis GEO)]
+    W[Dispatch worker] -->|Claim jobs and reserve slots| D
+    W -->|Find nearby riders| G
+    A -->|Wake after READY commits| W
+    A -->|Order snapshots over SSE| C
+```
+
+The worker runs inside the API process. PostgreSQL stores durable state. Redis maintains coordinates and last-seen timestamps. A nearby location makes a rider a candidate. Only a successful database reservation gives that rider an offer.
+
+## What happens when a rider misses an offer
+
+```mermaid
+sequenceDiagram
+    participant R as Restaurant
+    participant A as API
+    participant D as PostgreSQL
+    participant W as Worker
+    participant G as Redis
+    R->>A: Mark paid, accepted order READY
+    A->>D: Commit READY, event and dispatch job together
+    A-->>R: Return updated order
+    A->>W: Wake dispatcher
+    W->>D: Claim due jobs with a lease
+    W->>G: Read nearby riders and last-seen times
+    W->>D: Lock order, check capacity and reserve slot
+    Note over W,D: Offer and expiry job commit together
+    alt Rider accepts before deadline
+        A->>D: Verify owner and deadline under lock
+        D-->>A: Assign rider and retire expiry job
+    else Deadline passes
+        W->>D: Expire pending offer and enqueue retry
+        W->>G: Refresh candidates for the next attempt
+    end
+```
+
+## Consistency and recovery
+
+| Condition | Behavior |
+|---|---|
+| Two concurrent requests use the same customer key | A transaction advisory lock serializes the first write. A normalized request hash distinguishes a replay from a conflicting order. |
+| Payment arrives after cancellation | The order stays cancelled. A successful payment records REFUND_REQUIRED. |
+| Queue insertion fails | The READY transition rolls back with its job. |
+| Two orders compete for one slot | A locked rider row serializes reservations. A second capacity check counts active assignments and unexpired pending offers. |
+| A worker stops mid-job | Claims carry a 25-second lease. The worker can reclaim an expired lease. A stale lease token cannot complete a newer claim. |
+| A GEO lookup fails | The worker defers the job for five seconds. If it cannot save that retry, lease recovery still applies. |
+| A rider accepts late | Acceptance checks the database clock after locking, even if expiration cleanup has not run. |
+| Tracking loses GPS | A snapshot drops stale coordinates at 60 seconds. Unavailable estimates are null. Delivery reports zero and closes the stream. |
+
+## Picking a route
+
+The worker claims up to four jobs per batch. Matching pickup coordinates and search radii share a lookup within that batch. Searches normally cover 5 km. If at least three READY orders are unassigned at one restaurant and demand exceeds nearby online riders, the radius can reach 8 km. The online count can include busy riders. Reservation still checks actual capacity.
+
+When exactly two active READY orders share a restaurant, their destinations must be within 750 m and the extra distance to the second destination must be at most 500 m. The route planner compares direct distances, breaks ties by order ID and records a BATCHED event. The route is advisory. Each order retains its own status and access checks.
+
+## Where to inspect the implementation
+
+| Responsibility | Source |
+|---|---|
+| HTTP setup, probes and API specification | [app.ts](../src/app.ts) |
+| Identity and request limits | [auth.ts](../src/auth.ts), [limits.ts](../src/limits.ts) |
+| Orders and payment receipts | [orders.ts](../src/orders.ts) |
+| Worker, location index and paired routes | [dispatch.ts](../src/dispatch.ts), [location.ts](../src/location.ts), [routes.ts](../src/routes.ts) |
+| Tracking and grounded responses | [tracking.ts](../src/tracking.ts), [support.ts](../src/support.ts), [intent.ts](../src/intent.ts) |
+| Tables and constraints | [001_core.sql](../migrations/001_core.sql) |

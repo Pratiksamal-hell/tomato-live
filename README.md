@@ -1,119 +1,96 @@
 # Tomato Live
 
-Real-time order dispatch and live tracking backend with
-concurrency-safe rider assignment and evidence-based AI support.
+A food delivery backend that takes an order from a signed payment event to a live delivery update. When two orders compete for the last slot on a rider's route, PostgreSQL decides which reservation wins. Redis finds nearby riders, and a background worker handles offers and timeouts.
 
-**AI Open Hackathon | Round 2 | Software Engineer (Backend)**
+[Live API explorer](https://tomato-live-2wor.onrender.com/docs/) · [Readiness](https://tomato-live-2wor.onrender.com/ready) · [API guide](docs/api.md) · [Architecture](docs/architecture.md) · [Benchmark evidence](docs/evidence/README.md)
 
----
+## What the simulator measured
 
-## Overview
+**300 orders delivered in 105.235 seconds** with 100 simulated riders. The v0.8.1 run recorded 300 assignments, zero duplicate orders and zero riders over capacity. All 300 orders reached READY by 101.536 seconds.
 
-Tomato Live is a backend system designed for a food delivery
-platform operating at 50,000 orders per day in a single city.
+| Time from READY to first offer | Median | 95th percentile | Maximum |
+|---|---:|---:|---:|
+| [Local benchmark](docs/evidence/phase11-result.png) | 849 ms | 1,457 ms | 1,885 ms |
 
-The project focuses on reliable order processing, asynchronous
-rider dispatch, real-time delivery tracking, payment verification
-and AI-powered customer support.
+The simulator schedules orders over 100 seconds, updates rider positions and simulates travel. It reads PostgreSQL to discover offers and uses the API to verify and accept them. This measures one local run with configured storage. Hosted latency and official evaluation results may differ. [Workload and limitations](docs/simulator.md)
 
-## Core Engineering Objectives
+## Follow an order
 
-- Prevent duplicate rider assignments under concurrent operations.
-- Enforce rider capacity throughout the delivery lifecycle.
-- Dispatch orders asynchronously through a durable queue.
-- Support high-frequency geospatial location updates.
-- Provide real-time tracking and dynamically calculated ETAs.
-- Verify payment events and prevent duplicate processing.
-- Generate AI responses grounded in verified operational data.
+1. **Place once.** A customer supplies an idempotency key. Retrying the same request returns the original response. Changing the order under that key returns HTTP 409.
+2. **Confirm payment.** The API checks a signature over the exact request bytes, checks the amount and records each provider event once. The restaurant can then accept the order.
+3. **Find a rider.** Marking an order READY also writes a dispatch job in the same transaction. The worker reserves a slot for 30 seconds. When an offer expires, the worker prefers an untried rider.
+4. **Deliver.** Compatible orders from one restaurant can share a pickup. The rider sees the nearer delivery first. Each customer sees only their own tracking stream.
+5. **Explain delays.** A local Naive Bayes classifier selects read-only tools. The answer uses recorded order events, assignment state and recent GPS data. No external inference key is needed.
 
-## Feature Roadmap
+## Run locally
 
-| ID | Feature | Status |
-|---|---|---|
-| M1 | JWT authentication and role-based authorization | Planned |
-| M2 | Order state machine and idempotency | Planned |
-| M3 | Geospatial rider location management | Planned |
-| M4 | Concurrent asynchronous dispatch | Planned |
-| M5 | Real-time tracking and dynamic ETA | Planned |
-| M6 | Signed payment webhook verification | Planned |
-| M7 | Tool-based AI customer support | Planned |
-| G1 | Dispatch concurrency integration tests | Planned |
-| G2 | Order and moving rider simulator | Planned |
-| B1 | Two-order route batching | Planned |
-| B2 | Surge-aware assignment | Planned |
-| B3 | API rate limiting | Planned |
+Use Node.js 24, npm and Git. Run commands from the repository root. These examples use Windows Command Prompt.
 
-## Order Lifecycle
+### Test without cloud credentials
 
-PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED
+```cmd
+npm ci
+npm run check
+```
 
-Order transitions will be governed by actor permissions,
-payment verification and cancellation rules.
+The check runs TypeScript validation, Vitest and the production build. The v0.8.1 review passed 82 tests across 12 files. Database-backed tests use PGlite.
 
-## API Contract
+### Start the full workflow
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/api/orders` | Create an idempotent order |
-| POST | `/api/orders/:id/status` | Update order status |
-| POST | `/api/riders/:id/location` | Update rider location |
-| GET | `/api/riders/:id/offers` | Retrieve delivery offers |
-| POST | `/api/riders/:id/offers/:offerId/accept` | Accept an offer |
-| GET | `/api/orders/:id` | Retrieve order details |
-| GET | `/api/orders/:id/track` | Subscribe to live tracking |
-| POST | `/api/payments/webhook` | Process signed payment events |
-| POST | `/api/support/ask` | AI-powered order support |
-| POST | `/api/eval/actors` | Generate evaluation actors |
-| GET | `/docs` | OpenAPI documentation |
+Use a dedicated Neon PostgreSQL database and Upstash Redis REST instance for synthetic data. For a fresh checkout, create the local file once.
 
-## Engineering Targets
+```cmd
+if not exist .env copy .env.example .env
+git check-ignore .env
+```
 
-| Parameter | Target |
-|---|---:|
-| Daily order volume | 50,000 |
-| Concurrent evaluation riders | 100 |
-| Evaluation orders | 300 |
-| Evaluation duration | 120 seconds |
-| Rider location interval | 5 seconds |
-| Rider offline threshold | 60 seconds |
-| Offer acceptance timeout | 30 seconds |
-| Duplicate assignments | 0 |
-| Rider capacity violations | 0 |
+Confirm Git prints `.env` before adding credentials. Fill in the three storage values below. Keep real values out of commits, screenshots and logs.
 
-These are engineering and evaluation targets.
-Measured performance results will be published after testing.
+| Environment variable | Purpose |
+|---|---|
+| DATABASE_URL | Neon connection string with database and role credentials |
+| UPSTASH_REDIS_REST_URL | HTTPS REST endpoint for the Upstash database |
+| UPSTASH_REDIS_REST_TOKEN | REST token with permission to read and update rider locations |
+| JWT_SECRET | Independent signing key for demo identities |
+| PAYMENT_WEBHOOK_SECRET | Shared only by the mock payment signer and its corresponding API |
+| EVAL_ENABLED | Set to true for synthetic actor creation and evaluation access |
 
-## Architecture
+Run the interactive setup and approve local demo mode. It fills missing signing secrets. Replace any exposed values separately. Leave the local port at 3000 for the check scripts.
 
-The proposed architecture follows a modular monolith with
-asynchronous background processing and clearly separated
-business responsibilities.
+```cmd
+npm run eval:setup
+npm run db:migrate
+npm start
+```
 
-Detailed architecture, database design and technical
-trade-offs will be documented in ARCHITECTURE.md.
+Keep the server running. In a second terminal in the same folder, verify readiness before running the smoke test.
 
-## Setup and Deployment
+```cmd
+curl.exe http://127.0.0.1:3000/ready
+npm run eval:check
+npm run sim:check
+```
 
-Local setup instructions, environment configuration,
-test credentials and deployment details will be added
-during implementation.
+A ready service reports both storage checks as true. Open [local Swagger UI](http://127.0.0.1:3000/docs/) to inspect the routes. The smoke test uses 12 orders and six riders. Test records remain in storage.
 
-## Testing Strategy
+## Reproduce the checks
 
-- Unit testing
-- API integration testing
-- Concurrent dispatch race testing
-- Payment webhook verification
-- Real-time tracking validation
-- AI response grounding evaluation
-- Workload simulation and benchmarking
+| Command | What to look for |
+|---|---|
+| `npm run orders:check` | Concurrent retries return one order and duplicate payments are rejected |
+| `npm run dispatch:check` | Separate riders for capacity-one orders, timeout and reassignment |
+| `npm run track:check` | Owner-only stream, changing ETA and closure at delivery |
+| `npm run support:check` | Answers change with the order state |
+| `npm run bonus:check` | Shared pickup, wider search and HTTP 429 for excessive GPS requests |
+| `npm run simulate` | 200 orders with 100 moving riders |
+| `npm run sim:benchmark` | 300 orders with 100 moving riders and a 120-second completion target |
 
-## AI Usage Log
+Run one profile at a time. Large runs consume hosted quotas. Separate local and hosted storage to prevent workers from competing for the same jobs.
 
-| Date | Tool | Purpose |
-|---|---|---|
-| 21 Dec 2026 | ChatGPT | Requirement analysis, technical research, architecture evaluation and initial documentation assistance |
+## Deployment and scope
 
-## Project Status
+The service runs as one Node.js process with Fastify and a dispatch worker. Build with `npm ci && npm run build`, run `npm run db:migrate` against the intended database before serving traffic, then start with `npm start`. Render supplies PORT. Leave HOST unset on Render so the process binds to all interfaces.
 
-Requirements analysis and system design in progress.
+Evaluation mode allows public creation of synthetic actors. Use isolated data. Disabling evaluation also disables evaluation token authorization. Request limits reset on process restart. Payment events are simulated, and a refund event records work still required. ETAs use distance and fixed speed assumptions.
+
+[Order support](docs/support.md) · [Batching and limits](docs/bonus.md) · [Security and recovery checks](docs/phase11.md)
