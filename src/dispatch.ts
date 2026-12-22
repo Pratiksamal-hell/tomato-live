@@ -19,7 +19,7 @@ const free=`r.capacity > (SELECT count(*) FROM assignments a WHERE a.rider_id=r.
 const claim=`WITH due AS (
  SELECT id FROM dispatch_jobs WHERE (status='PENDING' AND available_at<=clock_timestamp())
  OR (status='PROCESSING' AND lease_until<=clock_timestamp())
- ORDER BY available_at,id LIMIT 3 FOR UPDATE SKIP LOCKED
+ ORDER BY available_at,id LIMIT 4 FOR UPDATE SKIP LOCKED
 ), claimed AS (
  UPDATE dispatch_jobs j SET status='PROCESSING',lease_token=gen_random_uuid(),
  lease_until=clock_timestamp()+interval '25 seconds', attempts=attempts+1
@@ -45,30 +45,48 @@ async function expire(db:Database,j:Row){
     VALUES($1,'RETRY_DISPATCH',$2) ON CONFLICT DO NOTHING`,[j.order_id,"dispatch:"+j.order_id]);
 }
 async function reserve(db:Database,j:Row,points:Candidate[]){
+  // The order lock is already held. Take a new snapshot for the assignment checks.
+  const fresh=points.filter(p=>p.seen>Date.now()-60000);
   // Lock one rider at a time. Prefer untried riders, then rotate oldest offers first.
-  const candidate=await first(db,`SELECT r.id,c.meters,c.seen FROM
+  const candidate=await first(db,`WITH eligible AS (
+    SELECT NOT EXISTS(SELECT 1 FROM assignments WHERE order_id=$2 AND ended_at IS NULL)
+      AND NOT EXISTS(SELECT 1 FROM dispatch_offers WHERE order_id=$2 AND status='PENDING') AS ok
+  )
+  SELECT e.ok,p.* FROM eligible e LEFT JOIN LATERAL (
+    SELECT r.id,c.meters,c.seen FROM
     jsonb_to_recordset($1::jsonb) c(id uuid,meters integer,seen bigint)
     JOIN riders r ON r.id=c.id JOIN users u ON r.id=u.id
-    WHERE r.is_available AND u.is_active AND ${free}
+    WHERE e.ok AND r.is_available AND u.is_active AND ${free}
     ORDER BY (SELECT max(attempt_number) FROM dispatch_offers WHERE order_id=$2 AND rider_id=r.id)
-      ASC NULLS FIRST,c.meters,r.id LIMIT 1 FOR UPDATE OF r SKIP LOCKED`,JSON.stringify(points),j.order_id);
-  if(!candidate){
+      ASC NULLS FIRST,c.meters,r.id LIMIT 1 FOR UPDATE OF r SKIP LOCKED
+  ) p ON true`,JSON.stringify(fresh),j.order_id);
+  if(!candidate?.ok)return 0;
+  if(!candidate.id){
     debug("no available slot",points.length,"nearby");
     return points.length && Number(j.attempts)<=2 ? 0.4 : Math.min(10,2+Number(j.attempts));
   }
   // Use the same application clock as GPS writes, including after lock acquisition.
   if(Number(candidate.seen)<=Date.now()-60000){debug("stale ping");return 1;}
   // READ COMMITTED gives this second statement a new snapshot after any lock wait.
-  const offer=await first(db,`INSERT INTO dispatch_offers(order_id,rider_id,distance_meters,attempt_number)
+  const offer=await first(db,`WITH reserved AS (
+    INSERT INTO dispatch_offers(order_id,rider_id,distance_meters,attempt_number)
     SELECT $1,r.id,$3,1+COALESCE((SELECT max(attempt_number) FROM dispatch_offers WHERE order_id=$1),0)
     FROM riders r JOIN users u ON r.id=u.id WHERE r.id=$2 AND u.is_active AND r.is_available
     AND ${free}
-    RETURNING id`,j.order_id,candidate.id,candidate.meters);
+    RETURNING id,order_id,rider_id,expires_at
+  ), expiry AS (
+    INSERT INTO dispatch_jobs(order_id,offer_id,job_type,available_at,deduplication_key)
+    SELECT order_id,id,'EXPIRE_OFFER',expires_at,'expire:'||id FROM reserved
+  ), logged AS (
+    INSERT INTO order_events(order_id,event_type,metadata)
+    SELECT order_id,'OFFERED',jsonb_build_object('rider_id',rider_id) FROM reserved
+  )
+  UPDATE dispatch_jobs SET status='COMPLETED',completed_at=clock_timestamp(),
+    lease_until=NULL,lease_token=NULL WHERE id=$4 AND EXISTS(SELECT 1 FROM reserved)
+    RETURNING id`,j.order_id,candidate.id,candidate.meters,j.id);
   if(!offer){debug("slot taken, retrying");return 0.2;}
-  await db.query(`INSERT INTO dispatch_jobs(order_id,offer_id,job_type,available_at,deduplication_key)
-    SELECT order_id,id,'EXPIRE_OFFER',expires_at,'expire:'||id FROM dispatch_offers WHERE id=$1`,[offer.id]);
-  await event(db,j.order_id,"OFFERED",candidate.id);
-  return 0;
+  return null; // Offer, expiry job, event and completion were written together.
+
 }
 
 export class Dispatcher {
@@ -106,21 +124,37 @@ export class Dispatcher {
   }
   async batch(){
     const jobs=(await this.db.query(claim,[])).rows;
+    // Share a single in-flight search only inside this batch at exactly the same coordinates.
+    const searches=new Map<string,Promise<Candidate[]>>();
+    const nearby=(j:Row)=>{
+      const key=String(j.latitude)+","+String(j.longitude);
+      let pending=searches.get(key);
+      if(!pending){
+        pending=this.locations.nearby(Number(j.latitude),Number(j.longitude));
+        searches.set(key,pending);
+      }
+      return pending;
+    }
     await Promise.all(jobs.map(async j=>{
       let stage="geo";
       try{
         // No Redis requests inside a PostgreSQL transaction.
-        const points=j.offer_id?[]:await this.locations.nearby(Number(j.latitude),Number(j.longitude));
+        const points=j.offer_id?[]:await nearby(j);
         stage="database";
         debug(j.job_type,"attempt",j.attempts,"nearby",points.length);
         await this.tx(async db=>{
-          const order=await first(db,"SELECT status FROM orders WHERE id=$1 FOR UPDATE",j.order_id);
-          if(!await first(db,"SELECT id FROM dispatch_jobs WHERE id=$1 AND lease_token=$2 FOR UPDATE",j.id,j.lease_token))return;
-          if(order?.status==="READY"){
+          // Lock the order before its leased job, in the same order as cancellation.
+          const order=await first(db,`WITH locked AS MATERIALIZED (
+            SELECT id,status FROM orders WHERE id=$1 FOR UPDATE
+          )
+          SELECT locked.status FROM locked JOIN dispatch_jobs j ON j.order_id=locked.id
+            WHERE j.id=$2 AND j.lease_token=$3 FOR UPDATE OF j`,j.order_id,j.id,j.lease_token);
+          if(!order)return;
+          if(order.status==="READY"){
             if(j.offer_id)await expire(db,j);
-            else if(!await first(db,`SELECT 1 FROM assignments WHERE order_id=$1 AND ended_at IS NULL
-              UNION ALL SELECT 1 FROM dispatch_offers WHERE order_id=$1 AND status='PENDING'`,j.order_id)){
+            else{
               const delay=await reserve(db,j,points);
+              if(delay===null)return;
               if(delay)return retry(db,j,delay);
             }
           }
@@ -142,21 +176,31 @@ export class Dispatcher {
   }
   async accept(id:string,offer:string){
     return this.tx(async db=>{
-      const ref=await first(db,"SELECT order_id FROM dispatch_offers WHERE id=$1 AND rider_id=$2",offer,id);
+      const ref=await first(db,`SELECT o.id AS order_id,o.status FROM orders o
+        JOIN dispatch_offers d ON d.order_id=o.id WHERE d.id=$1 AND d.rider_id=$2 FOR UPDATE OF o`,offer,id);
       if(!ref)throw new OrderError(404,"OFFER_NOT_FOUND");
-      const order=await first(db,"SELECT status FROM orders WHERE id=$1 FOR UPDATE",ref.order_id);
-      const rider=await first(db,"SELECT capacity,is_available FROM riders WHERE id=$1 FOR UPDATE",id);
-      if(order?.status!=="READY" || !rider?.is_available)throw new OrderError(409,"OFFER_UNAVAILABLE");
-      await db.query("SELECT id FROM dispatch_offers WHERE id=$1 FOR UPDATE",[offer]);
-      const accepted=await first(db,`UPDATE dispatch_offers SET status='ACCEPTED',responded_at=clock_timestamp()
+      if(ref.status!=="READY")throw new OrderError(409,"OFFER_UNAVAILABLE");
+      const rider=await first(db,`WITH locked AS MATERIALIZED (
+        SELECT id,capacity FROM riders WHERE id=$1 AND is_available FOR UPDATE
+      ) SELECT r.capacity FROM locked r JOIN dispatch_offers d ON d.rider_id=r.id
+        WHERE d.id=$2 FOR UPDATE OF d`,id,offer);
+      if(!rider)throw new OrderError(409,"OFFER_UNAVAILABLE");
+      // Test the deadline after all locks. A losing request writes nothing.
+      const accepted=await first(db,`WITH won AS (
+        UPDATE dispatch_offers SET status='ACCEPTED',responded_at=clock_timestamp()
         WHERE id=$1 AND status='PENDING' AND expires_at>clock_timestamp()
         AND (SELECT count(*) FROM assignments WHERE rider_id=$2 AND ended_at IS NULL)<$3
-        RETURNING id`,offer,id,rider.capacity);
+        RETURNING id,order_id,rider_id
+      ), retired AS (
+        UPDATE dispatch_jobs SET status='COMPLETED',lease_until=NULL,lease_token=NULL,
+          completed_at=clock_timestamp() WHERE offer_id IN (SELECT id FROM won) AND status IN ('PENDING','PROCESSING')
+      ), logged AS (
+        INSERT INTO order_events(order_id,event_type,metadata)
+        SELECT order_id,'ASSIGNED',jsonb_build_object('rider_id',rider_id) FROM won
+      )
+      INSERT INTO assignments(order_id,rider_id,offer_id)
+        SELECT order_id,rider_id,id FROM won RETURNING id`,offer,id,rider.capacity);
       if(!accepted)throw new OrderError(409,"OFFER_UNAVAILABLE");
-      await db.query("INSERT INTO assignments(order_id,rider_id,offer_id) VALUES($1,$2,$3)",[ref.order_id,id,offer]);
-      await db.query(`UPDATE dispatch_jobs SET status='COMPLETED',lease_until=NULL,lease_token=NULL,
-        completed_at=clock_timestamp() WHERE offer_id=$1 AND status IN ('PENDING','PROCESSING')`,[offer]);
-      await event(db,ref.order_id,"ASSIGNED",id);
       return {order_id:ref.order_id,rider_id:id,offer_id:offer,status:"ACCEPTED"};
     });
   }

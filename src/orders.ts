@@ -15,8 +15,7 @@ export function transactions(pool:Pool):Transaction {
       const c=await pool.connect();
       let discard=false;
       try{
-        await c.query("BEGIN ISOLATION LEVEL READ COMMITTED");
-        await c.query("SET LOCAL lock_timeout='6s'");
+        await c.query("BEGIN ISOLATION LEVEL READ COMMITTED; SET LOCAL lock_timeout='6s'");
         const value=await work(c);
         await c.query("COMMIT");
         return value;

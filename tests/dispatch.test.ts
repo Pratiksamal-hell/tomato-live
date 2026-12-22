@@ -76,3 +76,35 @@ it("counts reservations and active assignments against the same capacity",async(
   await ready();await dispatch.batch();
   expect((await dispatch.offers(a.id)).offers).toHaveLength(0);
 });
+
+it("shares one pickup search per batch and writes a single expiry and event per reservation",async()=>{
+  await pg.query("TRUNCATE orders CASCADE");
+  let lookups=0;
+  const worker=new Dispatcher(pg,transaction,{async ping(){},async nearby(){
+    lookups++;
+    return [a,b].map((u,i)=>({id:u.id,meters:10+i,seen:Date.now()}));
+  }});
+  await ready();await ready();
+  await worker.batch();
+  expect(lookups).toBe(1);
+  expect((await pg.query("SELECT * FROM order_events WHERE event_type='OFFERED'")).rows).toHaveLength(2);
+  expect((await pg.query("SELECT * FROM dispatch_jobs WHERE job_type='EXPIRE_OFFER' AND status='PENDING'")).rows).toHaveLength(2);
+  await ready();await worker.batch();
+  expect(lookups).toBe(2);
+});
+it("a repeated acceptance cannot add an event or leave an active expiry",async()=>{
+  await pg.query("TRUNCATE orders CASCADE");
+  points=[{id:a.id,meters:10,seen:Date.now()}];
+  const id=await ready();await dispatch.batch();
+  const offer=String((await dispatch.offers(a.id)).offers[0]?.offer_id);
+  await dispatch.accept(a.id,offer);
+  await expect(dispatch.accept(a.id,offer)).rejects.toThrow("OFFER_UNAVAILABLE");
+  expect((await pg.query("SELECT * FROM order_events WHERE order_id=$1 AND event_type='ASSIGNED'",[id])).rows).toHaveLength(1);
+  expect((await pg.query("SELECT * FROM dispatch_jobs WHERE order_id=$1 AND status<>'COMPLETED'",[id])).rows).toHaveLength(0);
+});
+it("drops a stale nearest point without blocking another online rider",async()=>{
+  await pg.query("TRUNCATE orders CASCADE");
+  points=[{id:a.id,meters:1,seen:Date.now()-61000},{id:b.id,meters:10,seen:Date.now()}];
+  const id=await ready();await dispatch.batch();
+  expect((await dispatch.offers(b.id)).offers[0]?.order_id).toBe(id);
+});
