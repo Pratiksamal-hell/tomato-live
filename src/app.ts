@@ -1,3 +1,4 @@
+import { registerOrders, OrderError } from "./orders.js";
 import { registerAuth, type AuthOptions } from "./auth.js";
 import Fastify, { LogController } from "fastify";
 import swagger from "@fastify/swagger";
@@ -23,6 +24,7 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
   });
 
   app.setErrorHandler((err, request, reply) => {
+    if(err instanceof OrderError) return reply.code(err.statusCode).send({error:{code:err.message,message:err.message.replaceAll("_"," "),request_id:request.id}});
     const status = err instanceof Error && "statusCode" in err &&
       typeof err.statusCode === "number" && err.statusCode >= 400 && err.statusCode < 500
       ? err.statusCode : 500;
@@ -42,8 +44,8 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
       components: {securitySchemes: {bearerAuth: {type:"http",scheme:"bearer",bearerFormat:"JWT"}}},
       info: {
         title: "Tomato Live",
-        version: "0.3.0",
-        description: "Phase 4 · Evaluation actors and bearer authentication. Order dispatch and tracking are planned."
+        version: "0.4.0",
+        description: "Phase 5 · Orders, payments and durable dispatch jobs. The dispatch worker and tracking are pending."
       }
     }
   });
@@ -95,6 +97,7 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
     reply.header("cache-control","no-store").code(ok ? 200 : 503);
     return {status:ok ? "ready" : "unavailable", ...result};
   });
-  registerAuth(app, auth);
+  const authorize = registerAuth(app, auth);
+  registerOrders(app, authorize, auth);
   return app;
 }

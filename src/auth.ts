@@ -3,10 +3,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { SignJWT, jwtVerify } from "jose";
 
 type Role = "RIDER" | "RESTAURANT" | "CUSTOMER" | "ADMIN";
-type Actor = {id:string, role:Role};
+export type Actor = {id:string, role:Role};
 type Batch = {riders:number, restaurants:number, customers:number, near:{lat:number,lng:number}, rider_capacity?:number};
-type Database = {query(sql:string, params:unknown[]):Promise<{rows:Record<string,unknown>[]}>};
-export type AuthOptions = {db:Database|undefined, secret:string, enabled:boolean};
+export type Database = {query(sql:string, params:unknown[]):Promise<{rows:Record<string,unknown>[]}>};
+export type AuthOptions = {db:Database|undefined, secret:string, enabled:boolean, transaction?: import("./orders.js").Transaction, paymentSecret?:string};
 const issuer = "tomato-live";
 const audience = "tomato-live-api";
 const bearer = [{bearerAuth:[]}];
@@ -94,7 +94,7 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
     let actor:Actor;
     try {
       const {payload:p}=await jwtVerify(token,key,{issuer,audience,algorithms:["HS256"],requiredClaims:["exp","sub","iat"]});
-      if(!p.sub || p.evaluation!==true || !["RIDER","RESTAURANT","CUSTOMER"].includes(String(p.role))) return reject();
+      if(!p.sub || p.evaluation!==true || !["RIDER","RESTAURANT","CUSTOMER","ADMIN"].includes(String(p.role))) return reject();
       actor={id:p.sub,role:p.role as Role};
     } catch {return reject();}
     if(!roles.includes(actor.role) || (owner && actor.id!==owner)){
@@ -107,7 +107,7 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
 
   app.get("/api/auth/me",{schema:{tags:["Authentication"],security:bearer,summary:"Read the signed-in evaluation identity",
     response:{200:{type:"object",properties:{id:{type:"string"},role:{type:"string"}}}}}},async(req,reply)=>{
-    const actor=await authorize(req,reply,["RIDER","CUSTOMER","RESTAURANT"]);
+    const actor=await authorize(req,reply,["RIDER","CUSTOMER","RESTAURANT","ADMIN"]);
     return actor??reply;
   });
   app.get<{Params:{id:string}}>("/api/riders/:id/profile",{schema:{tags:["Riders"],security:bearer,
@@ -119,4 +119,5 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
     const row=(await db.query("SELECT id,capacity,is_available FROM riders WHERE id=$1",[actor.id])).rows[0];
     return row??failure(req,reply,404,"PROFILE_MISSING");
   });
+  return authorize;
 }

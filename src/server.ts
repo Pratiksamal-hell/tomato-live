@@ -1,3 +1,4 @@
+import { transactions } from "./orders.js";
 import { storage } from "./storage.js";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
@@ -6,6 +7,7 @@ async function start() {
   const config = readConfig(process.env);
   const services = storage(process.env);
   const app = await buildApp(true, services, {
+    ...(services.db ? {transaction:transactions(services.db)} : {}), paymentSecret:process.env.PAYMENT_WEBHOOK_SECRET ?? "",
     db: services.db, secret: process.env.JWT_SECRET ?? "", enabled: process.env.EVAL_ENABLED === "true"
   });
   await app.listen(config);

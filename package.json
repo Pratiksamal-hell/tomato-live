@@ -1,6 +1,6 @@
 {
   "name": "tomato-live",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +15,8 @@
     "check": "npm run typecheck && npm test && npm run build",
     "db:migrate": "node --env-file-if-exists=.env --import tsx src/migrate.ts",
     "eval:setup": "node scripts/setup.mjs",
-    "eval:check": "node scripts/check.mjs"
+    "eval:check": "node scripts/check.mjs",
+    "orders:check": "node --env-file=.env scripts/orders.mjs"
   },
   "dependencies": {
     "@fastify/swagger": "9.10.0",
