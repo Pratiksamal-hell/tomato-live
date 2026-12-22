@@ -15,19 +15,53 @@ export function database(value: string) {
   return pool;
 }
 
-export async function redisCommand(endpoint: string, token: string, command: (string|number)[]) {
-  const url = new URL(endpoint);
-  if (url.protocol !== "https:" || !url.hostname.endsWith(".upstash.io") || !token) {
-    throw new Error("Expected Upstash REST credentials");
+class RedisFailure extends Error {}
+
+function clean(value: string) {
+  const v = value.trim();
+  if (v.length >= 2 && (v.startsWith('"') || v.startsWith("'")) && v.at(-1) === v[0]) {
+    return v.slice(1,-1).trim();
   }
+  return v;
+}
+
+function reason(error: unknown) {
+  if (error instanceof RedisFailure) return error.message;
+  if (error instanceof Error) {
+    if (error.name === "TimeoutError") return "TIMEOUT";
+    if (error instanceof SyntaxError) return "INVALID_RESPONSE";
+    const code = (error.cause as {code?:string} | undefined)?.code;
+    if (code && ["ENOTFOUND","EAI_AGAIN","ETIMEDOUT","ECONNRESET","ECONNREFUSED",
+      "UND_ERR_CONNECT_TIMEOUT","ERR_TLS_CERT_ALTNAME_INVALID","CERT_HAS_EXPIRED",
+      "UNABLE_TO_VERIFY_LEAF_SIGNATURE","ENETUNREACH"].includes(code)) return code;
+  }
+  return "REQUEST_FAILED";
+}
+
+export async function redisCommand(endpoint: string, token: string, command: (string|number)[]) {
+  endpoint = clean(endpoint);
+  token = clean(token);
+  if (!endpoint) throw new RedisFailure("MISSING_URL");
+  if (!token) throw new RedisFailure("MISSING_TOKEN");
+  let url: URL;
+  try { url = new URL(endpoint); } catch { throw new RedisFailure("INVALID_URL"); }
+  if (url.protocol !== "https:" || !url.hostname.endsWith(".upstash.io") ||
+      url.port || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new RedisFailure("INVALID_URL");
+  }
+  if (/\s/.test(token) || token.startsWith("UPSTASH_")) throw new RedisFailure("INVALID_TOKEN_FORMAT");
   const response = await fetch(url.origin, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(5000),
     headers: {authorization: "Bearer " + token, "content-type": "application/json"},
     body: JSON.stringify(command)
   });
-  if (!response.ok) throw new Error("Redis request failed");
+  if (!response.ok) throw new RedisFailure("HTTP_" + response.status);
   const body = await response.json() as {result?: unknown, error?: string};
-  if (body.error) throw new Error("Redis command failed");
+  if (body.error) {
+    if (/WRONGPASS|NOAUTH/i.test(body.error)) throw new RedisFailure("AUTH_FAILED");
+    if (/quota|limit exceeded/i.test(body.error)) throw new RedisFailure("QUOTA");
+    throw new RedisFailure("COMMAND_FAILED");
+  }
   return body.result;
 }
 
@@ -42,7 +76,15 @@ export function storage(env: NodeJS.ProcessEnv) {
     },
     async redis() {
       const {UPSTASH_REDIS_REST_URL: url, UPSTASH_REDIS_REST_TOKEN: token} = env;
-      return Boolean(url && token && await redisCommand(url, token, ["PING"]) === "PONG");
+      try {
+        const result = await redisCommand(url ?? "", token ?? "", ["PING"]);
+        if (result !== "PONG") throw new RedisFailure("UNEXPECTED_PING");
+        return true;
+      } catch (error) {
+        // Never log the underlying exception, response body, headers or environment.
+        console.warn("[redis-ready]", reason(error));
+        return false;
+      }
     },
     async close() { await db?.end(); }
   };
