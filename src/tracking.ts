@@ -7,7 +7,7 @@ import {OrderError} from "./orders.js";
 
 type Point={lat:number,lng:number};
 type Row=Record<string,unknown>;
-function km(a:Point,b:Point){
+export function km(a:Point,b:Point){
   const rad=Math.PI/180;
   const h=Math.sin((a.lat-b.lat)*rad/2)**2+
     Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((a.lng-b.lng)*rad/2)**2;

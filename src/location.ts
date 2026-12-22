@@ -3,7 +3,7 @@ export type Fix={lat:number,lng:number,seen:number};
 export interface Locations {
   positions?(ids:string[]):Promise<Map<string,Fix>>;
   ping(id:string,lat:number,lng:number):Promise<void>;
-  nearby(lat:number,lng:number):Promise<Candidate[]>;
+  nearby(lat:number,lng:number,radius?:number):Promise<Candidate[]>;
 }
 
 // Keep both indexes in the same cluster slot. The server supplies the timestamp.
@@ -23,9 +23,9 @@ redis.call('EXPIRE',KEYS[2],180)
 return 1`;
 const search=`
 local result={}
-local matches=redis.pcall('GEOSEARCH',KEYS[1],'FROMLONLAT',ARGV[1],ARGV[2],'BYRADIUS',5000,'m','ASC','WITHDIST')
+local matches=redis.pcall('GEOSEARCH',KEYS[1],'FROMLONLAT',ARGV[1],ARGV[2],'BYRADIUS',ARGV[4],'m','ASC','WITHDIST')
 if matches.err then
- matches=redis.call('GEORADIUS',KEYS[1],ARGV[1],ARGV[2],5000,'m','WITHDIST','ASC')
+ matches=redis.call('GEORADIUS',KEYS[1],ARGV[1],ARGV[2],ARGV[4],'m','WITHDIST','ASC')
 end
 for _,row in ipairs(matches) do
  local seen=redis.call('ZSCORE',KEYS[2],row[1])
@@ -71,8 +71,8 @@ export class RedisLocations implements Locations {
     }
     return fixes;
   }
-  async nearby(lat:number,lng:number){
-    const rows=await this.eval(search,lng,lat,Date.now());
+  async nearby(lat:number,lng:number,radius=5000){
+    const rows=await this.eval(search,lng,lat,Date.now(),radius);
     if(!Array.isArray(rows) || rows.length%3)throw Error("GEO_RESPONSE");
     const points:Candidate[]=[];
     for(let i=0;i<rows.length;i+=3){

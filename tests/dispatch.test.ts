@@ -108,3 +108,29 @@ it("drops a stale nearest point without blocking another online rider",async()=>
   const id=await ready();await dispatch.batch();
   expect((await dispatch.offers(b.id)).offers[0]?.order_id).toBe(id);
 });
+it("expands to an online rider beyond 5 km only once demand rises",async()=>{
+  await pg.query("TRUNCATE orders CASCADE");
+  points=[{id:a.id,meters:6100,seen:Date.now()},{id:b.id,meters:8200,seen:Date.now()}];
+  await ready();await dispatch.batch();
+  expect((await dispatch.offers(a.id)).offers).toHaveLength(0);
+  await ready();await ready();await dispatch.batch();
+  expect((await dispatch.offers(a.id)).offers).toHaveLength(1);
+  expect((await dispatch.offers(b.id)).offers).toHaveLength(0);
+  expect((await pg.query("SELECT metadata FROM order_events WHERE event_type='OFFERED'")).rows[0]).toMatchObject({metadata:{surge:true,radius_m:8000}});
+});
+it("makes a two-drop route visible only to its rider",async()=>{
+  await pg.query("TRUNCATE orders CASCADE");
+  await pg.query("UPDATE riders SET capacity=2 WHERE id=$1",[a.id]);
+  points=[{id:a.id,meters:50,seen:Date.now()}];
+  for(let i=0;i<2;i++){
+    await ready();await dispatch.batch();
+    const offer=String((await dispatch.offers(a.id)).offers[0]?.offer_id);
+    await dispatch.accept(a.id,offer);
+  }
+  const url="/api/riders/"+a.id+"/route";
+  const view=(u:User)=>app.inject({url,headers:{authorization:"Bearer "+u.token}});
+  expect((await view(b)).statusCode).toBe(403);
+  const route=(await view(a)).json().routes[0];
+  expect(route.batched).toBe(true);
+  expect(route.stops).toHaveLength(3);
+});

@@ -1,3 +1,4 @@
+import {ActorLimits} from "./limits.js";
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { SignJWT, jwtVerify } from "jose";
@@ -48,6 +49,7 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
   const enabled=options?.enabled===true;
   const key=new TextEncoder().encode(options?.secret.trim() ?? "");
   if(enabled && (!db || key.length<32)) throw new Error("Evaluation configuration incomplete");
+  const limits=new ActorLimits();
   let reset=0, remaining=0;
 
   app.post<{Body:Batch}>("/api/eval/actors",{bodyLimit:4096,schema:{
@@ -99,6 +101,12 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
     } catch {return reject();}
     if(!roles.includes(actor.role) || (owner && actor.id!==owner)){
       failure(req,reply,403,"FORBIDDEN");return;
+    }
+    const budget=limits.take(actor.id,req.routeOptions.url??"unknown");
+    reply.header("X-RateLimit-Limit",budget.limit).header("X-RateLimit-Remaining",budget.remaining);
+    if(budget.retry){
+      reply.header("Retry-After",budget.retry);
+      failure(req,reply,429,"RATE_LIMITED");return;
     }
     // Location writes only need a valid owner JWT. Reservations check active status again.
     if(mode==="ping" && actor.role==="RIDER" && owner===actor.id)return actor;

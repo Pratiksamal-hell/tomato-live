@@ -1,6 +1,6 @@
 {
   "name": "tomato-live",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -22,7 +22,8 @@
     "support:check": "node --env-file=.env scripts/support.mjs",
     "simulate": "node --env-file=.env scripts/simulate.mjs demo",
     "sim:check": "node --env-file=.env scripts/simulate.mjs smoke",
-    "sim:benchmark": "node --env-file=.env scripts/simulate.mjs benchmark"
+    "sim:benchmark": "node --env-file=.env scripts/simulate.mjs benchmark",
+    "bonus:check": "node --env-file=.env scripts/bonus.mjs"
   },
   "dependencies": {
     "@fastify/swagger": "9.10.0",

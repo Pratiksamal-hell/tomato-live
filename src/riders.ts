@@ -22,6 +22,13 @@ export function registerRiders(app:FastifyInstance,auth:ReturnType<typeof regist
     catch{throw new OrderError(503,"LOCATION_UNAVAILABLE");}
     return {ok:true};
   });
+  app.get<{Params:{id:string}}>("/api/riders/:id/route",{schema:{
+    ...common,summary:"Get your active pickups and ordered delivery stops",
+    description:"Nearby deliveries from one restaurant may share a pickup. Completed stops disappear."
+  }},async(req,reply)=>{
+    const actor=await auth(req,reply,["RIDER"],req.params.id);if(!actor)return reply;
+    return service().route(actor.id);
+  });
   app.get<{Params:{id:string}}>("/api/riders/:id/offers",{schema:{
     ...common,summary:"List current offers for this rider",response:{200:{type:"object",properties:{
       offers:{type:"array",items:{type:"object",properties:{offer_id:uuid,order_id:uuid}}}

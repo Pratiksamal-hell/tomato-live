@@ -1,3 +1,4 @@
+import {dispatchPolicy,planPair} from "./routes.js";
 import type {Database} from "./auth.js";
 import type {Locations,Candidate} from "./location.js";
 import {OrderError,type Transaction} from "./orders.js";
@@ -25,7 +26,10 @@ const claim=`WITH due AS (
  lease_until=clock_timestamp()+interval '25 seconds', attempts=attempts+1
  FROM due WHERE j.id=due.id RETURNING j.*
 )
-SELECT c.*,r.latitude,r.longitude FROM claimed c JOIN orders o ON o.id=c.order_id
+SELECT c.*,r.latitude,r.longitude,
+  (SELECT count(*) FROM orders waiting WHERE waiting.restaurant_id=o.restaurant_id AND waiting.status='READY'
+   AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.order_id=waiting.id AND a.ended_at IS NULL)) AS backlog
+FROM claimed c JOIN orders o ON o.id=c.order_id
 JOIN restaurants r ON r.id=o.restaurant_id`;
 
 async function event(db:Database,order:unknown,type:string,rider:unknown){
@@ -46,7 +50,9 @@ async function expire(db:Database,j:Row){
 }
 async function reserve(db:Database,j:Row,points:Candidate[]){
   // The order lock is already held. Take a new snapshot for the assignment checks.
-  const fresh=points.filter(p=>p.seen>Date.now()-60000);
+  const online=points.filter(p=>p.seen>Date.now()-60000);
+  const policy=dispatchPolicy(Number(j.backlog),online);
+  const fresh=online.filter(p=>p.meters<=policy.radius);
   // Lock one rider at a time. Prefer untried riders, then rotate oldest offers first.
   const candidate=await first(db,`WITH eligible AS (
     SELECT NOT EXISTS(SELECT 1 FROM assignments WHERE order_id=$2 AND ended_at IS NULL)
@@ -79,14 +85,24 @@ async function reserve(db:Database,j:Row,points:Candidate[]){
     SELECT order_id,id,'EXPIRE_OFFER',expires_at,'expire:'||id FROM reserved
   ), logged AS (
     INSERT INTO order_events(order_id,event_type,metadata)
-    SELECT order_id,'OFFERED',jsonb_build_object('rider_id',rider_id) FROM reserved
+    SELECT order_id,'OFFERED',jsonb_build_object('rider_id',rider_id,'surge',$5::boolean,'radius_m',$6::int) FROM reserved
   )
   UPDATE dispatch_jobs SET status='COMPLETED',completed_at=clock_timestamp(),
     lease_until=NULL,lease_token=NULL WHERE id=$4 AND EXISTS(SELECT 1 FROM reserved)
-    RETURNING id`,j.order_id,candidate.id,candidate.meters,j.id);
+    RETURNING id`,j.order_id,candidate.id,candidate.meters,j.id,policy.surge,policy.radius);
   if(!offer){debug("slot taken, retrying");return 0.2;}
   return null; // Offer, expiry job, event and completion were written together.
 
+}
+
+function stops(orders:Row[]){
+  const pickup=orders[0]!;
+  const pending=orders.filter(o=>o.status==="READY");
+  return {batched:orders.length===2,stops:[
+    ...(pending.length?[{type:"PICKUP",restaurant_id:pickup.restaurant_id,order_ids:pending.map(o=>o.id),
+      lat:pickup.latitude,lng:pickup.longitude}]:[]),
+    ...orders.map(o=>({type:"DROP_OFF",order_id:o.id,lat:o.delivery_lat,lng:o.delivery_lng}))
+  ]};
 }
 
 export class Dispatcher {
@@ -127,10 +143,11 @@ export class Dispatcher {
     // Share a single in-flight search only inside this batch at exactly the same coordinates.
     const searches=new Map<string,Promise<Candidate[]>>();
     const nearby=(j:Row)=>{
-      const key=String(j.latitude)+","+String(j.longitude);
+      const radius=Number(j.backlog)>=3?8000:5000;
+      const key=String(j.latitude)+","+String(j.longitude)+","+radius;
       let pending=searches.get(key);
       if(!pending){
-        pending=this.locations.nearby(Number(j.latitude),Number(j.longitude));
+        pending=this.locations.nearby(Number(j.latitude),Number(j.longitude),radius);
         searches.set(key,pending);
       }
       return pending;
@@ -169,6 +186,25 @@ export class Dispatcher {
     }));
     return jobs.length;
   }
+  async route(id:string){
+    const {rows}=await this.db.query(`SELECT o.id,o.restaurant_id,o.status,o.delivery_lat,o.delivery_lng,
+      r.latitude,r.longitude,ev.metadata AS pair FROM assignments a
+      JOIN orders o ON o.id=a.order_id JOIN restaurants r ON r.id=o.restaurant_id
+      LEFT JOIN LATERAL (SELECT metadata FROM order_events e WHERE e.order_id=o.id
+        AND e.event_type='BATCHED' AND e.metadata->>'rider_id'=$1::text ORDER BY e.id DESC LIMIT 1) ev ON true
+      WHERE a.rider_id=$1::uuid AND a.ended_at IS NULL ORDER BY a.assigned_at,o.id`,[id]);
+    const remaining=new Map(rows.map(o=>[o.id,o]));
+    const routes=[];
+    for(const row of rows){
+      const pair=row.pair as Row|null;
+      if(pair && remaining.has(pair.first) && remaining.has(pair.second)){
+        routes.push(stops([remaining.get(pair.first)!,remaining.get(pair.second)!]));
+        remaining.delete(pair.first);remaining.delete(pair.second);
+      }
+    }
+    for(const row of remaining.values())routes.push(stops([row]));
+    return {routes};
+  }
   async offers(id:string){
     const {rows}=await this.db.query(`SELECT id AS offer_id,order_id FROM dispatch_offers
       WHERE rider_id=$1 AND status='PENDING' AND expires_at>clock_timestamp() ORDER BY expires_at`,[id]);
@@ -198,9 +234,22 @@ export class Dispatcher {
         INSERT INTO order_events(order_id,event_type,metadata)
         SELECT order_id,'ASSIGNED',jsonb_build_object('rider_id',rider_id) FROM won
       )
-      INSERT INTO assignments(order_id,rider_id,offer_id)
-        SELECT order_id,rider_id,id FROM won RETURNING id`,offer,id,rider.capacity);
+      , assigned AS (
+        INSERT INTO assignments(order_id,rider_id,offer_id)
+          SELECT order_id,rider_id,id FROM won RETURNING order_id,rider_id
+      )
+      SELECT (SELECT jsonb_agg(info) FROM (
+        SELECT o.id,o.restaurant_id,o.status,o.delivery_lat,o.delivery_lng,r.latitude,r.longitude
+        FROM orders o JOIN restaurants r ON r.id=o.restaurant_id
+        WHERE o.id=assigned.order_id OR o.id IN
+          (SELECT order_id FROM assignments WHERE rider_id=assigned.rider_id AND ended_at IS NULL)
+      ) info) AS orders FROM assigned`,offer,id,rider.capacity);
       if(!accepted)throw new OrderError(409,"OFFER_UNAVAILABLE");
+      // The assigned rider is locked, so pickup, cancellation and another acceptance serialize here.
+      const pair=planPair(accepted.orders as Row[]);
+      if(pair)await db.query(`INSERT INTO order_events(order_id,event_type,metadata)
+        VALUES($1,'BATCHED',$2::jsonb)`,
+        [ref.order_id,JSON.stringify({...pair,rider_id:id})]);
       return {order_id:ref.order_id,rider_id:id,offer_id:offer,status:"ACCEPTED"};
     });
   }

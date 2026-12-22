@@ -4,7 +4,7 @@ import {RedisLocations} from "../src/location.js";
 it("reads flat GEO results for both the restaurant and the next rider",async()=>{
   const seen=Date.now();
   const store=new RedisLocations(async command=>{
-    expect(command.slice(-3,-1)).toEqual([85,20]);
+    expect(command.slice(-4,-2)).toEqual([85,20]);
     return ["a","0.0000",String(seen),"b","555.92",String(seen)];
   });
   expect(await store.nearby(20,85)).toEqual([{id:"a",meters:0,seen},{id:"b",meters:556,seen}]);
