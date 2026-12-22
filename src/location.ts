@@ -1,5 +1,7 @@
 export type Candidate={id:string,meters:number,seen:number};
+export type Fix={lat:number,lng:number,seen:number};
 export interface Locations {
+  positions?(ids:string[]):Promise<Map<string,Fix>>;
   ping(id:string,lat:number,lng:number):Promise<void>;
   nearby(lat:number,lng:number):Promise<Candidate[]>;
 }
@@ -43,6 +45,31 @@ export class RedisLocations implements Locations {
   async ping(id:string,lat:number,lng:number){
     const ok=await this.eval(write,Date.now(),id,lng,lat);
     if(ok!==1 && ok!==0)throw Error("Location write failed");
+  }
+  async positions(ids:string[]){
+    const fixes=new Map<string,Fix>();
+    if(!ids.length)return fixes;
+    const rows=await this.eval(`
+      local out={}
+      for _,id in ipairs(ARGV) do
+        local seen=redis.call('ZSCORE',KEYS[2],id)
+        if seen then
+          local p=redis.call('GEOPOS',KEYS[1],id)[1]
+          if p then
+            table.insert(out,id)
+            table.insert(out,p[1])
+            table.insert(out,p[2])
+            table.insert(out,seen)
+          end
+        end
+      end
+      return out`,...ids);
+    if(!Array.isArray(rows)||rows.length%4)throw Error("GEO_RESPONSE");
+    for(let i=0;i<rows.length;i+=4){
+      const lng=Number(rows[i+1]),lat=Number(rows[i+2]),seen=Number(rows[i+3]);
+      if([lng,lat,seen].every(Number.isFinite))fixes.set(rows[i],{lat,lng,seen});
+    }
+    return fixes;
   }
   async nearby(lat:number,lng:number){
     const rows=await this.eval(search,lng,lat,Date.now());

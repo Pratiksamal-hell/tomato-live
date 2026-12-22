@@ -1,3 +1,4 @@
+import {registerTracking} from "./tracking.js";
 import {registerRiders} from "./riders.js";
 import { registerOrders, OrderError } from "./orders.js";
 import { registerAuth, type AuthOptions } from "./auth.js";
@@ -45,8 +46,8 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
       components: {securitySchemes: {bearerAuth: {type:"http",scheme:"bearer",bearerFormat:"JWT"}}},
       info: {
         title: "Tomato Live",
-        version: "0.5.0",
-        description: "Phase 5 · Orders, payments and durable dispatch jobs. The dispatch worker and tracking are pending."
+        version: "0.6.0",
+        description: "Orders, payments, rider dispatch and live customer tracking."
       }
     }
   });
@@ -99,6 +100,7 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
     return {status:ok ? "ready" : "unavailable", ...result};
   });
   const authorize = registerAuth(app, auth);
+  registerTracking(app,authorize,auth);
   registerOrders(app, authorize, auth);
   const worker=auth?.dispatch;
   registerRiders(app,authorize,worker);
