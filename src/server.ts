@@ -4,7 +4,10 @@ import { readConfig } from "./config.js";
 
 async function start() {
   const config = readConfig(process.env);
-  const app = await buildApp(true, storage(process.env));
+  const services = storage(process.env);
+  const app = await buildApp(true, services, {
+    db: services.db, secret: process.env.JWT_SECRET ?? "", enabled: process.env.EVAL_ENABLED === "true"
+  });
   await app.listen(config);
 
   async function shutdown() {
@@ -20,6 +23,6 @@ async function start() {
 }
 
 start().catch((error: unknown) => {
-  console.error("Startup failed. Check PORT, HOST and DATABASE_URL.");
+  console.error("Startup failed. Check PORT, HOST, DATABASE_URL and JWT_SECRET.");
   process.exitCode = 1;
 });

@@ -1,9 +1,10 @@
+import { registerAuth, type AuthOptions } from "./auth.js";
 import Fastify, { LogController } from "fastify";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import { randomUUID } from "node:crypto";
 
-export async function buildApp(logging = false, checks?: {postgres(): Promise<boolean>, redis(): Promise<boolean>, close(): Promise<void>}) {
+export async function buildApp(logging = false, checks?: {postgres(): Promise<boolean>, redis(): Promise<boolean>, close(): Promise<void>}, auth?: AuthOptions) {
   const app = Fastify({
     logger: logging,
     logController: new LogController({ disableRequestLogging: true }),
@@ -38,10 +39,11 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
 
   await app.register(swagger, {
     openapi: {
+      components: {securitySchemes: {bearerAuth: {type:"http",scheme:"bearer",bearerFormat:"JWT"}}},
       info: {
         title: "Tomato Live",
-        version: "0.2.0",
-        description: "Phase 3 · Liveness and storage readiness. Order dispatch and tracking are planned."
+        version: "0.3.0",
+        description: "Phase 4 · Evaluation actors and bearer authentication. Order dispatch and tracking are planned."
       }
     }
   });
@@ -93,5 +95,6 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
     reply.header("cache-control","no-store").code(ok ? 200 : 503);
     return {status:ok ? "ready" : "unavailable", ...result};
   });
+  registerAuth(app, auth);
   return app;
 }
