@@ -85,15 +85,21 @@ async function create(db:Database,a:Actor,key:string,b:Input){
     WHERE r.id=$2 AND r.is_active AND u.is_active RETURNING *`,a.id,b.restaurant_id,amount,p.lat,p.lng);
   if(!row)fail(404,"RESTAURANT_NOT_FOUND");
   const body=view(row);
-  await db.query(`INSERT INTO idempotency_keys(customer_id,idempotency_key,request_hash,order_id,response_body,response_status)
+  await db.query(`WITH placed AS (
+    INSERT INTO order_events(order_id,event_type,actor_id) VALUES($4,'PLACED',$1)
+  ) INSERT INTO idempotency_keys(customer_id,idempotency_key,request_hash,order_id,response_body,response_status)
     VALUES($1,$2,$3,$4,$5,201)`,[a.id,key,hash,row.id,JSON.stringify(body)]);
-  await event(db,row.id,"PLACED",a);
   return body;
 }
 
 async function change(db:Database,id:string,a:Actor,b:Change){
   const o=await load(db,id,true);
-  await canRead(db,o,a);
+  if(a.role==="RIDER"){
+    // Order first, then the assigned rider. Reject any other rider before mutation.
+    const assigned=await one(db,`SELECT r.id FROM assignments x JOIN riders r ON r.id=x.rider_id
+      WHERE x.order_id=$1 AND x.rider_id=$2 AND x.ended_at IS NULL FOR UPDATE OF r`,id,a.id);
+    if(!assigned)fail(403,"FORBIDDEN");
+  }else await canRead(db,o,a);
   const next=b.status;
   const reason=b.reason?.trim();
   const rules:Record<string,[string,string,string]>={
@@ -112,24 +118,31 @@ async function change(db:Database,id:string,a:Actor,b:Change){
     if(o.payment_status!=="SUCCEEDED")fail(409,"PAYMENT_REQUIRED");
     field=rule[2];
   }
-  if(next==="CANCELLED"||next==="DELIVERED"||next==="PICKED_UP"){
+  if(next==="CANCELLED"){
     await db.query(`SELECT id FROM riders WHERE id IN (
       SELECT rider_id FROM assignments WHERE order_id=$1 AND ended_at IS NULL
       UNION SELECT rider_id FROM dispatch_offers WHERE order_id=$1 AND status='PENDING'
     ) ORDER BY id FOR UPDATE`,[id]);
-    if(next==="CANCELLED"){
-      await db.query("UPDATE dispatch_offers SET status='CANCELLED',responded_at=clock_timestamp() WHERE order_id=$1 AND status='PENDING'",[id]);
-      await db.query(`UPDATE dispatch_jobs SET status='COMPLETED',lease_token=NULL,lease_until=NULL,completed_at=clock_timestamp()
-        WHERE order_id=$1 AND status IN ('PENDING','PROCESSING')`,[id]);
-      if(o.payment_status==="SUCCEEDED")await event(db,id,"REFUND_REQUIRED",a);
-    }
-    if(next!=="PICKED_UP")await db.query("UPDATE assignments SET ended_at=clock_timestamp(),end_reason=$2 WHERE order_id=$1 AND ended_at IS NULL",[id,next]);
+    await db.query("UPDATE dispatch_offers SET status='CANCELLED',responded_at=clock_timestamp() WHERE order_id=$1 AND status='PENDING'",[id]);
+    await db.query(`UPDATE dispatch_jobs SET status='COMPLETED',lease_token=NULL,lease_until=NULL,completed_at=clock_timestamp()
+      WHERE order_id=$1 AND status IN ('PENDING','PROCESSING')`,[id]);
+    if(o.payment_status==="SUCCEEDED")await event(db,id,"REFUND_REQUIRED",a);
   }
-  // field comes exclusively from the fixed transition table above.
-  const updated=await one(db,`UPDATE orders SET status=$2,${field}=clock_timestamp(),updated_at=clock_timestamp(),
-    cancellation_reason=$3,version=version+1 WHERE id=$1 RETURNING *`,id,next,next==="CANCELLED"?reason??null:null);
-  await event(db,id,next,a,next==="CANCELLED"?reason:undefined);
-  if(next==="READY")await db.query("INSERT INTO dispatch_jobs(order_id,job_type,deduplication_key) VALUES($1,'DISPATCH_ORDER',$2)",[id,"dispatch:"+id]);
+  // All effects depend on the updated row. A queue or event failure rolls back the transition.
+  // The timestamp column comes only from the fixed rules above.
+  const updated=await one(db,`WITH changed AS (
+    UPDATE orders SET status=$2,${field}=clock_timestamp(),updated_at=clock_timestamp(),
+      cancellation_reason=$3,version=version+1 WHERE id=$1 RETURNING *
+  ), logged AS (
+    INSERT INTO order_events(order_id,event_type,actor_id,reason_code)
+      SELECT id,status,$4,cancellation_reason FROM changed
+  ), queued AS (
+    INSERT INTO dispatch_jobs(order_id,job_type,deduplication_key)
+      SELECT id,'DISPATCH_ORDER','dispatch:'||id FROM changed WHERE status='READY'
+  ), released AS (
+    UPDATE assignments x SET ended_at=clock_timestamp(),end_reason=c.status FROM changed c
+      WHERE x.order_id=c.id AND x.ended_at IS NULL AND c.status IN ('DELIVERED','CANCELLED')
+  ) SELECT * FROM changed`,id,next,next==="CANCELLED"?reason??null:null,a.id);
   return view(updated!);
 }
 
@@ -151,19 +164,24 @@ function verify(raw:Buffer,header:unknown,secret:string){
 async function payment(db:Database,b:ReturnType<typeof verify>){
   const o=await load(db,b.order,true);
   if(money(Number(o.total))!==b.amount)fail(409,"AMOUNT_MISMATCH");
-  const inserted=await one(db,`INSERT INTO payment_events(provider_event_id,order_id,event_type,amount,processing_status,processed_at)
-    VALUES($1,$2,$3,$4,'PROCESSED',clock_timestamp()) ON CONFLICT(provider_event_id) DO NOTHING RETURNING id`,
-    b.id,b.order,b.type,b.amount);
-  if(!inserted)fail(409,"EVENT_REPLAY");
   const state=b.type==="payment.succeeded"?"SUCCEEDED":"FAILED";
-  if(o.payment_status==="SUCCEEDED"||o.payment_status===state){
-    await db.query("UPDATE payment_events SET processing_status='IGNORED' WHERE id=$1",[inserted.id]);
-    return {received:true,ignored:true};
-  }
-  await db.query("UPDATE orders SET payment_status=$2,updated_at=clock_timestamp(),version=version+1 WHERE id=$1",[b.order,state]);
-  await event(db,b.order,"PAYMENT_"+state);
-  if(o.status==="CANCELLED"&&state==="SUCCEEDED")await event(db,b.order,"REFUND_REQUIRED");
-  return {received:true,ignored:false};
+  const ignored=o.payment_status==="SUCCEEDED"||o.payment_status===state;
+  // Only an inserted provider event may advance payment state or trigger a refund.
+  const inserted=await one(db,`WITH receipt AS (
+    INSERT INTO payment_events(provider_event_id,order_id,event_type,amount,processing_status,processed_at)
+      VALUES($1,$2,$3,$4,$5,clock_timestamp()) ON CONFLICT(provider_event_id) DO NOTHING
+      RETURNING order_id,processing_status
+  ), paid AS (
+    UPDATE orders o SET payment_status=$6,updated_at=clock_timestamp(),version=version+1
+      FROM receipt r WHERE r.order_id=o.id AND r.processing_status='PROCESSED'
+      RETURNING o.id,o.status,o.payment_status
+  ), logged AS (
+    INSERT INTO order_events(order_id,event_type)
+      SELECT id,'PAYMENT_'||payment_status FROM paid
+      UNION ALL SELECT id,'REFUND_REQUIRED' FROM paid WHERE status='CANCELLED' AND payment_status='SUCCEEDED'
+  ) SELECT order_id FROM receipt`,b.id,b.order,b.type,b.amount,ignored?"IGNORED":"PROCESSED",state);
+  if(!inserted)fail(409,"EVENT_REPLAY");
+  return {received:true,ignored};
 }
 
 export function registerOrders(app:FastifyInstance,auth:ReturnType<typeof registerAuth>,options?:AuthOptions){

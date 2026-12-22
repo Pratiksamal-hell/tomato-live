@@ -104,3 +104,29 @@ it("allows an assigned rider to pick up and deliver, releasing the slot",async()
   expect((await status(id,"DELIVERED",driver)).statusCode).toBe(200);
   expect((await pg.query("SELECT id FROM assignments WHERE order_id=$1 AND ended_at IS NULL",[id])).rows).toHaveLength(0);
 });
+it("records only one placement event when the client retries",async()=>{
+  const key=randomUUID();
+  const id=(await order(key)).json().id;
+  expect((await order(key)).json().id).toBe(id);
+  const {rows}=await pg.query("SELECT actor_id FROM order_events WHERE order_id=$1 AND event_type='PLACED'",[id]);
+  expect(rows).toEqual([{actor_id:c.id}]);
+});
+it("deduplicates payment side effects after cancellation",async()=>{
+  const id=(await order()).json().id;
+  expect((await status(id,"CANCELLED",c)).statusCode).toBe(200);
+  const event=randomUUID();
+  expect((await pay(id,event)).json().ignored).toBe(false);
+  expect((await pay(id,event)).statusCode).toBe(409);
+  expect((await pay(id)).json().ignored).toBe(true);
+  const {rows}=await pg.query("SELECT event_type FROM order_events WHERE order_id=$1 AND event_type IN ('REFUND_REQUIRED','PAYMENT_SUCCEEDED') ORDER BY event_type",[id]);
+  expect(rows).toEqual([{event_type:"PAYMENT_SUCCEEDED"},{event_type:"REFUND_REQUIRED"}]);
+});
+it("allows a failed payment to recover once, preserving both event records",async()=>{
+  const id=(await order()).json().id;
+  expect((await pay(id,randomUUID(),450,"payment.failed")).json().ignored).toBe(false);
+  expect((await status(id,"ACCEPTED")).statusCode).toBe(409);
+  expect((await pay(id)).json().ignored).toBe(false);
+  expect((await status(id,"ACCEPTED")).statusCode).toBe(200);
+  const {rows}=await pg.query<{event_type:string}>("SELECT event_type FROM order_events WHERE order_id=$1 ORDER BY id",[id]);
+  expect(rows.map(x=>x.event_type)).toEqual(["PLACED","PAYMENT_FAILED","PAYMENT_SUCCEEDED","ACCEPTED"]);
+});

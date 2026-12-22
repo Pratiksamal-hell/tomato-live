@@ -110,7 +110,7 @@ export async function simulate(db,profile,secret){
   },5000);
   const progress=setInterval(()=>console.log(Math.round(elapsed()/1000)+"s",{ready,delivered,pings}),15000);
   let finished=false;
-  const producer=parallel(Array.from({length:orders},(_,i)=>i),8,create).finally(()=>{finished=true;});
+  const producer=parallel(Array.from({length:orders},(_,i)=>i),12,create).finally(()=>{finished=true;});
   try{
     while(elapsed()<window+60000 && !(finished && delivered===ready && !inflight.size)){
       const ids=[...jobs.keys()].filter(id=>!jobs.get(id).done);
@@ -119,7 +119,7 @@ export async function simulate(db,profile,secret){
           WHERE order_id=ANY($1::uuid[]) AND status='PENDING' AND expires_at>clock_timestamp()
           ORDER BY expires_at`,[ids]);
         for(const o of rows){
-          if(busy.has(o.id)||inflight.size>=10)continue;
+          if(busy.has(o.id)||inflight.size>=16)continue;
           busy.add(o.id);
           const task=fulfill(o).catch(e=>error("fulfill",e)).finally(()=>inflight.delete(task));
           inflight.add(task);

@@ -16,7 +16,7 @@ Each run creates synthetic actors, orders, payments and assignment history in co
 
 ## Workload
 
-The simulator creates two restaurants, ten customers and moving riders at capacity two. The first GPS round is setup. Riders follow circular paths and refresh their coordinates every five seconds. The timer starts after initial registration and GPS writes. Up to eight producers create orders with unique keys, sign mock payments and advance the restaurant state to READY. Up to ten concurrent consumers retrieve offers, accept them and perform pickup and delivery. One offer receives two competing acceptance requests. Exactly one must succeed and one must return HTTP 409.
+The simulator creates two restaurants, ten customers and moving riders at capacity two. The first GPS round is setup. Riders follow circular paths and refresh their coordinates every five seconds. The timer starts after initial registration and GPS writes. Up to twelve producers create orders with unique keys, sign mock payments and advance the restaurant state to READY. Up to sixteen concurrent consumers retrieve offers, accept them and perform pickup and delivery. One offer receives two competing acceptance requests. Exactly one must succeed and one must return HTTP 409.
 
 The simulator uses read-only SQL to discover the test orders with pending offers, then calls the rider offers API to verify each one. This avoids repeated HTTP polling of 100 idle riders. All changes go through the API. Simulated delivery takes 1.2 seconds after pickup. It does not model real travel times. Run `npm run dispatch:check` separately for the full 30-second timeout, reassignment and late acceptance case.
 
@@ -54,6 +54,49 @@ An isolated development run used Node 24, local PostgreSQL 19 and Redis 6.2.14. 
     "p50": 15,
     "p95": 355,
     "max": 614
+  },
+  "errors": {},
+  "pass": true
+}
+```
+
+## Follow-up benchmark and tuning
+
+A separate run of commit `d5fa3f8` through the local HTTP server with remote storage completed 300 assignments with no duplicate orders or rider capacity violations. At the two-minute mark, 266 orders were ready and 216 had completed delivery. The last READY response arrived at 136.796 s and the last delivery at 153.736 s. READY-to-first-offer latency was 1.384 s at p50 and 1.994 s at p95. This run failed the simulator time limit. Those intervals show a backlog before READY as well as after it. They do not isolate the latency of any one provider.
+
+The follow-up version makes these changes.
+
+- Each status change writes the order, event, queue entry or slot release together in PostgreSQL. Authorization and transition checks still precede the write.
+- A payment receipt controls whether payment state, audit history and a potential refund event are written. A repeated provider ID has no effects.
+- The API database pool can open up to 14 connections per process, previously 8. Consider the total connection budget across processes when deploying.
+- The simulator can process up to 12 concurrent order creation workflows and 16 concurrent fulfillment workflows, previously 8 and 10. These are concurrency limits. The same 300 orders are scheduled over 100 seconds and the pass deadline is still 120 seconds.
+
+These changes affect both the server and the load generator. A comparison between runs measures their combined effect. Preserve the complete JSON report, the commit, the test environment and any errors when recording results. The official evaluator may use a different load pattern.
+
+### Isolated follow-up result
+
+This run used PostgreSQL and Redis on the test machine. A proxy added 40 ms per direction to PostgreSQL traffic for the API and the simulator. Each Redis command had 80 ms added. The test used local database adapters with the same application routes and simulation logic. It did not exercise the hosted providers or official evaluator.
+
+```json
+{
+  "profile": "benchmark",
+  "orders": 300,
+  "riders": 100,
+  "created": 300,
+  "ready": 300,
+  "delivered": 300,
+  "pings": 2200,
+  "rounds": 22,
+  "lastReadyMs": 101376,
+  "lastDeliveryMs": 105154,
+  "assignments": 300,
+  "offered": 300,
+  "duplicateOrders": 0,
+  "overCapacityRiders": 0,
+  "firstOfferMs": {
+    "p50": 870,
+    "p95": 1770,
+    "max": 4708
   },
   "errors": {},
   "pass": true

@@ -9,7 +9,7 @@ export function database(value: string) {
     host: url.hostname, port: 5432, user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password), database: decodeURIComponent(url.pathname.slice(1)),
     ssl: {rejectUnauthorized: true}, enableChannelBinding: true,
-    max: 8, idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000, query_timeout: 15000
+    max: 14, idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000, query_timeout: 15000
   });
   pool.on("error", () => console.warn("Idle database connection closed"));
   return pool;
