@@ -38,7 +38,7 @@ const params={type:"object",required:["id"],properties:{id:uuid}};
 const lat={type:"number",minimum:-90,maximum:90};
 const lng={type:"number",minimum:-180,maximum:180};
 const point={type:"object",required:["lat","lng"],properties:{lat,lng}};
-const orderSchema={type:"object",properties:{id:uuid,customer_id:uuid,restaurant_id:uuid,
+const orderSchema={type:"object",properties:{id:uuid,rider_id:uuid,customer_id:uuid,restaurant_id:uuid,
   status:{type:"string"},payment_status:{type:"string"},total:{type:"number"},delivery_location:point,
   version:{type:"integer"}}};
 const common={tags:["Orders"],security:[{bearerAuth:[]}]};
@@ -187,7 +187,9 @@ export function registerOrders(app:FastifyInstance,auth:ReturnType<typeof regist
     async(req,reply)=>{
       const actor=await auth(req,reply,all);if(!actor)return reply;
       return tx()(async db=>{
-        const o=await load(db,req.params.id);await canRead(db,o,actor);return view(o);
+        const o=await load(db,req.params.id);await canRead(db,o,actor);
+        const assignment=await one(db,"SELECT rider_id FROM assignments WHERE order_id=$1 ORDER BY assigned_at DESC LIMIT 1",o.id);
+        return {...view(o),...assignment};
       });
     });
   app.post<{Params:Params,Body:Change}>("/api/orders/:id/status",{schema:{...common,summary:"Advance or cancel an order",params,
@@ -195,7 +197,9 @@ export function registerOrders(app:FastifyInstance,auth:ReturnType<typeof regist
       reason:{type:"string",maxLength:500}}},response:{200:orderSchema}
   }},async(req,reply)=>{
     const actor=await auth(req,reply,all);if(!actor)return reply;
-    return tx()(db=>change(db,req.params.id,actor,req.body));
+    const result=await tx()(db=>change(db,req.params.id,actor,req.body));
+    if(req.body.status==="READY")options?.dispatch?.wake();
+    return result;
   });
 
   // Scope the raw parser to this route. Verify bytes before parsing or altering JSON.

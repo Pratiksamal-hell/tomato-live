@@ -6,7 +6,7 @@ type Role = "RIDER" | "RESTAURANT" | "CUSTOMER" | "ADMIN";
 export type Actor = {id:string, role:Role};
 type Batch = {riders:number, restaurants:number, customers:number, near:{lat:number,lng:number}, rider_capacity?:number};
 export type Database = {query(sql:string, params:unknown[]):Promise<{rows:Record<string,unknown>[]}>};
-export type AuthOptions = {db:Database|undefined, secret:string, enabled:boolean, transaction?: import("./orders.js").Transaction, paymentSecret?:string};
+export type AuthOptions = {db:Database|undefined, secret:string, enabled:boolean, transaction?: import("./orders.js").Transaction, dispatch?:import("./dispatch.js").Dispatcher, paymentSecret?:string};
 const issuer = "tomato-live";
 const audience = "tomato-live-api";
 const bearer = [{bearerAuth:[]}];
@@ -86,7 +86,7 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
     return result;
   });
 
-  async function authorize(req:FastifyRequest, reply:FastifyReply, roles:Role[],owner?:string) {
+  async function authorize(req:FastifyRequest, reply:FastifyReply, roles:Role[],owner?:string,mode?:"ping") {
     reply.header("cache-control","no-store");
     const reject=()=>{failure(req,reply,401,"UNAUTHORIZED");return undefined;};
     const token=/^Bearer ([^ ]+)$/i.exec(req.headers.authorization??"")?.[1];
@@ -100,6 +100,8 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
     if(!roles.includes(actor.role) || (owner && actor.id!==owner)){
       failure(req,reply,403,"FORBIDDEN");return;
     }
+    // Location writes only need a valid owner JWT. Reservations check active status again.
+    if(mode==="ping" && actor.role==="RIDER" && owner===actor.id)return actor;
     const result=await db.query("SELECT id FROM users WHERE id=$1 AND role=$2 AND is_active AND is_evaluation",[actor.id,actor.role]);
     if(!result.rows.length) return reject();
     return actor;

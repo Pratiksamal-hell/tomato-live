@@ -1,3 +1,4 @@
+import {registerRiders} from "./riders.js";
 import { registerOrders, OrderError } from "./orders.js";
 import { registerAuth, type AuthOptions } from "./auth.js";
 import Fastify, { LogController } from "fastify";
@@ -44,7 +45,7 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
       components: {securitySchemes: {bearerAuth: {type:"http",scheme:"bearer",bearerFormat:"JWT"}}},
       info: {
         title: "Tomato Live",
-        version: "0.4.0",
+        version: "0.5.0",
         description: "Phase 5 · Orders, payments and durable dispatch jobs. The dispatch worker and tracking are pending."
       }
     }
@@ -99,5 +100,11 @@ export async function buildApp(logging = false, checks?: {postgres(): Promise<bo
   });
   const authorize = registerAuth(app, auth);
   registerOrders(app, authorize, auth);
+  const worker=auth?.dispatch;
+  registerRiders(app,authorize,worker);
+  if(worker){
+    app.addHook("onReady",async()=>worker.start());
+    app.addHook("onClose",async()=>worker.stop());
+  }
   return app;
 }
