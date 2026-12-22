@@ -19,7 +19,10 @@
     "orders:check": "node --env-file=.env scripts/orders.mjs",
     "dispatch:check": "node --env-file=.env scripts/dispatch.mjs",
     "track:check": "node --env-file=.env scripts/track.mjs",
-    "support:check": "node --env-file=.env scripts/support.mjs"
+    "support:check": "node --env-file=.env scripts/support.mjs",
+    "simulate": "node --env-file=.env scripts/simulate.mjs demo",
+    "sim:check": "node --env-file=.env scripts/simulate.mjs smoke",
+    "sim:benchmark": "node --env-file=.env scripts/simulate.mjs benchmark"
   },
   "dependencies": {
     "@fastify/swagger": "9.10.0",
