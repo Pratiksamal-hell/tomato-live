@@ -1,9 +1,10 @@
+import { storage } from "./storage.js";
 import { buildApp } from "./app.js";
 import { readConfig } from "./config.js";
 
 async function start() {
   const config = readConfig(process.env);
-  const app = await buildApp(true);
+  const app = await buildApp(true, storage(process.env));
   await app.listen(config);
 
   async function shutdown() {
@@ -19,6 +20,6 @@ async function start() {
 }
 
 start().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : "Startup failed");
+  console.error("Startup failed. Check PORT, HOST and DATABASE_URL.");
   process.exitCode = 1;
 });

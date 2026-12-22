@@ -3,7 +3,7 @@ import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import { randomUUID } from "node:crypto";
 
-export async function buildApp(logging = false) {
+export async function buildApp(logging = false, checks?: {postgres(): Promise<boolean>, redis(): Promise<boolean>, close(): Promise<void>}) {
   const app = Fastify({
     logger: logging,
     logController: new LogController({ disableRequestLogging: true }),
@@ -40,8 +40,8 @@ export async function buildApp(logging = false) {
     openapi: {
       info: {
         title: "Tomato Live",
-        version: "0.1.0",
-        description: "Phase 2 · Service health only. Order dispatch and tracking are planned."
+        version: "0.2.0",
+        description: "Phase 3 · Liveness and storage readiness. Order dispatch and tracking are planned."
       }
     }
   });
@@ -71,6 +71,27 @@ export async function buildApp(logging = false) {
   }, async (_, reply) => {
     reply.header("cache-control", "no-store");
     return { service: "tomato-live", status: "ok" };
+  });
+  const readiness = {
+    type: "object", required: ["status","postgres","redis"],
+    properties: {status: {type:"string"}, postgres:{type:"boolean"}, redis:{type:"boolean"}}
+  };
+  if (checks) app.addHook("onClose", async () => checks.close());
+  let cached: Promise<{postgres:boolean,redis:boolean}> | undefined;
+  let until = 0;
+  app.get("/ready", {schema: {
+    tags:["Service"], summary:"Check migrated PostgreSQL and Redis PING (cached for 15 seconds)",
+    response:{200:readiness,503:readiness}
+  }}, async (_, reply) => {
+    if (!cached || Date.now() >= until) {
+      until = Date.now()+15000;
+      cached = Promise.all([checks?.postgres().catch(()=>false), checks?.redis().catch(()=>false)])
+        .then(([postgres,redis])=>({postgres:!!postgres,redis:!!redis}));
+    }
+    const result = await cached;
+    const ok = result.postgres && result.redis;
+    reply.header("cache-control","no-store").code(ok ? 200 : 503);
+    return {status:ok ? "ready" : "unavailable", ...result};
   });
   return app;
 }
