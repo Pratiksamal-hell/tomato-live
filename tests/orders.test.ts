@@ -8,11 +8,11 @@ const paymentSecret=randomBytes(32).toString("hex");
 const app=await buildApp(false,undefined,{db:pg,enabled:true,secret:randomBytes(32).toString("hex"),
   paymentSecret,transaction:fn=>pg.transaction(t=>fn(t))});
 type User={id:string,token:string};
-let c:User,other:User,r:User,driver:User;
+let c:User,other:User,r:User,driver:User,secondDriver:User;
 beforeAll(async()=>{
   await migrate(async(sql,p)=>{if(p)return pg.query<{checksum:string}>(sql,p);await pg.exec(sql);return {rows:[]};});
-  const res=await app.inject({method:"POST",url:"/api/eval/actors",payload:{riders:1,customers:2,restaurants:1,near:{lat:20,lng:85}}});
-  const a=res.json();[c,other]=a.customers;[r]=a.restaurants;[driver]=a.riders;
+  const res=await app.inject({method:"POST",url:"/api/eval/actors",payload:{riders:2,customers:2,restaurants:1,near:{lat:20,lng:85}}});
+  const a=res.json();[c,other]=a.customers;[r]=a.restaurants;[driver,secondDriver]=a.riders;
 },60000);
 afterAll(async()=>{await app.close();await pg.close();});
 function order(key:string=randomUUID(),total=450,user=c){
@@ -37,6 +37,16 @@ async function accepted(){
   expect((await pay(id)).statusCode).toBe(200);
   expect((await status(id,"ACCEPTED")).statusCode).toBe(200);
   return id;
+}
+// Insert accepted offers and assignments in isolated storage to exercise the read/transition
+// contract independently of the dispatch worker. Ended rows emulate existing assignment history.
+async function assigned(id:string,rider:User,attempt=1,ended=false){
+  await pg.query(`WITH offer AS (INSERT INTO dispatch_offers(order_id,rider_id,status,attempt_number,distance_meters,responded_at)
+    VALUES($1,$2,'ACCEPTED',$3,50,clock_timestamp()) RETURNING *)
+    INSERT INTO assignments(order_id,rider_id,offer_id,assigned_at,ended_at,end_reason)
+    SELECT order_id,rider_id,id,statement_timestamp(),
+      CASE WHEN $4::boolean THEN statement_timestamp() ELSE NULL END,
+      CASE WHEN $4::boolean THEN 'RELEASED' ELSE NULL END FROM offer`,[id,rider.id,attempt,ended]);
 }
 it("returns numeric totals and a stable replay even after payment",async()=>{
   const a=await order("stable");
@@ -97,12 +107,51 @@ it("rolls back READY if the queue insert fails",async()=>{
 it("allows an assigned rider to pick up and deliver, releasing the slot",async()=>{
   const id=await accepted();
   await status(id,"READY");
-  await pg.query(`WITH offer AS (INSERT INTO dispatch_offers(order_id,rider_id,status,attempt_number,distance_meters)
-    VALUES($1,$2,'ACCEPTED',1,50) RETURNING *) INSERT INTO assignments(order_id,rider_id,offer_id) SELECT order_id,rider_id,id FROM offer`,[id,driver.id]);
+  await assigned(id,driver);
+  expect((await get(id)).json()).toMatchObject({status:"READY",rider_id:driver.id});
   expect((await status(id,"PICKED_UP",driver)).statusCode).toBe(200);
+  expect((await get(id,driver)).json()).toMatchObject({status:"PICKED_UP",rider_id:driver.id});
   expect((await status(id,"CANCELLED",r,"closed")).statusCode).toBe(409);
   expect((await status(id,"DELIVERED",driver)).statusCode).toBe(200);
   expect((await pg.query("SELECT id FROM assignments WHERE order_id=$1 AND ended_at IS NULL",[id])).rows).toHaveLength(0);
+  // Keep historical delivery confirmation for the customer and restaurant (the API benchmark uses it).
+  for(const user of [c,r])expect((await get(id,user)).json()).toMatchObject({status:"DELIVERED",rider_id:driver.id});
+  expect((await get(id,driver)).statusCode).toBe(403);
+  expect((await get(id,other)).statusCode).toBe(403);
+});
+it("omits rider identity for unassigned orders and ignores ended assignments while active",async()=>{
+  const id=await accepted();
+  expect((await get(id)).json()).not.toHaveProperty("rider_id");
+  expect((await status(id,"READY")).statusCode).toBe(200);
+  await assigned(id,driver,1,true);
+  expect((await get(id)).json()).toMatchObject({status:"READY"});
+  expect((await get(id)).json()).not.toHaveProperty("rider_id");
+  expect((await get(id,driver)).statusCode).toBe(403);
+  await assigned(id,secondDriver,2);
+  // A more recent ended row must not hide the active rider.
+  await assigned(id,driver,3,true);
+  expect((await get(id)).json()).toMatchObject({status:"READY",rider_id:secondDriver.id});
+  expect((await get(id,secondDriver)).json()).toMatchObject({status:"READY",rider_id:secondDriver.id});
+  expect((await get(id,driver)).statusCode).toBe(403);
+});
+it("omits rider identity on cancellation but retains the ended assignment for audit",async()=>{
+  const id=await accepted();
+  expect((await status(id,"READY")).statusCode).toBe(200);
+  await assigned(id,driver);
+  expect((await get(id)).json()).toMatchObject({status:"READY",rider_id:driver.id});
+  expect((await status(id,"CANCELLED",r,"closed")).statusCode).toBe(200);
+  for(const user of [c,r]){
+    const res=await get(id,user);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({status:"CANCELLED"});
+    expect(res.json()).not.toHaveProperty("rider_id");
+  }
+  expect((await get(id,driver)).statusCode).toBe(403);
+  expect((await get(id,other)).statusCode).toBe(403);
+  const {rows}=await pg.query<{rider_id:string,ended_at:unknown,end_reason:string}>("SELECT rider_id,ended_at,end_reason FROM assignments WHERE order_id=$1",[id]);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({rider_id:driver.id,end_reason:"CANCELLED"});
+  expect(rows[0]?.ended_at).toBeTruthy();
 });
 it("records only one placement event when the client retries",async()=>{
   const key=randomUUID();

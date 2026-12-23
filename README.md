@@ -30,7 +30,7 @@ The earlier [local SQL-assisted simulator](docs/evidence/phase11-result.png) del
 1. **Place once.** A customer supplies an idempotency key. Retrying the same request returns the original response. Changing the order under that key returns HTTP 409.
 2. **Confirm payment.** The API checks a signature over the exact request bytes, checks the amount and records each provider event once. The restaurant can then accept the order.
 3. **Find a rider.** Marking an order READY also writes a dispatch job in the same transaction. The worker reserves a slot for 30 seconds. When an offer expires, the worker prefers an untried rider.
-4. **Deliver.** Compatible orders from one restaurant can share a pickup. The rider sees the nearer delivery first. Each customer sees only their own tracking stream.
+4. **Deliver.** Compatible orders from one restaurant can share a pickup. The rider sees the nearer delivery first. Each customer sees only their own tracking stream. A delivered order receipt retains the completing rider ID, while cancellation omits it and terminal tracking clears rider identity and location.
 5. **Explain delays.** A local Naive Bayes classifier with lightweight phrase normalization and conservative intent rules selects read-only tools. The answer uses recorded order events, assignment state and recent GPS data. No external inference key is needed.
 
 ## Run locally
@@ -44,7 +44,7 @@ npm ci
 npm run check
 ```
 
-The check runs TypeScript validation, Vitest and the production build. The current v0.8.5 regression suite contains 123 tests across 18 files, including explicit checks for the evaluator-facing OpenAPI contract, support paraphrases and a local credential-history scanner. The earlier release review passed 115 tests. Database-backed tests use PGlite.
+The check runs TypeScript validation, Vitest and the production build. The current v0.8.5 regression suite contains 125 tests across 18 files, including explicit checks for the evaluator-facing OpenAPI contract, support paraphrases, a local credential-history scanner and active/cancelled/delivered order identity. The earlier release review passed 115 tests. Database-backed tests use PGlite.
 
 ### Start the full workflow
 
@@ -191,7 +191,7 @@ These are implementation, local verification and hosted evaluation results throu
 |---|---|---|
 | 21 Dec 2026 | ChatGPT | Requirement analysis, technical research, architecture evaluation and initial documentation assistance |
 | 22 Dec 2026 | ChatGPT and Codex | Generated and revised backend code, tests, simulator scripts and documentation. Assisted with debugging, performance tuning, isolated test runs, benchmark interpretation and review of deployment evidence. |
-| 23 Dec 2026 | Codex | Built the API-only client, grouped concurrent rider reads, added isolation and failure tests, measured runs with isolated storage, added GPS connection isolation and timing diagnostics, prepared controlled hosted profiles, reviewed successful and failed hosted runs and Render metrics, and updated benchmark documentation. Added explicit evaluator API contract regression checks and release verification instructions, improved local support intent recognition, added paraphrase and integration regression tests, clarified evaluator and admin access, and added a local known-value Git history audit with synthetic fixtures. |
+| 23 Dec 2026 | Codex | Built the API-only client, grouped concurrent rider reads, added isolation and failure tests, measured runs with isolated storage, added GPS connection isolation and timing diagnostics, prepared controlled hosted profiles, reviewed successful and failed hosted runs and Render metrics, and updated benchmark documentation. Added explicit evaluator API contract regression checks and release verification instructions, improved local support intent recognition, added paraphrase and integration regression tests, clarified evaluator and admin access, and added a local known-value Git history audit with synthetic fixtures. Corrected order rider-identity lifecycle reads, tested historical versus active assignments and cancellation, and documented dispatch retry and additional schema constraints as operating limitations. |
 
 The v0.8.2 review also used Codex for admin access, webhook documentation, ETA rounding, replay controls and regression tests.
 

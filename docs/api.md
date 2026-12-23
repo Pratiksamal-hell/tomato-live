@@ -87,6 +87,10 @@ Customers can cancel PLACED or ACCEPTED orders. Restaurants can also cancel a RE
 
 ### 5. Read tracking and support responses
 
+`GET /api/orders/{id}` returns authorized order details. The optional `rider_id` identifies an active assignment on READY or PICKED_UP orders, or the historical rider who completed a DELIVERED order (for the delivery receipt and confirmation). It is omitted if there is no active assignment on an open order or if the order is CANCELLED. A former rider cannot read the order after their assignment ends. Assignment history remains in PostgreSQL for audit. The REST receipt does not include rider GPS coordinates.
+
+Tracking is different: the stream reports current assignment and live location only. Its final DELIVERED or CANCELLED frame has null rider_id and rider_location; delivered ETA is zero, and cancelled ETA is null.
+
 Open the tracking URL with a Bearer header using a streaming HTTP client. Each SSE data frame contains order_id, status, rider_id, rider_location, eta_seconds and eta_minutes. Ignore comment heartbeats. Reconnect for a fresh snapshot after an interruption. Delivery and cancellation close the stream.
 
 Send a support question with the customer's actual order ID.

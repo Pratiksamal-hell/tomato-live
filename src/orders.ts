@@ -61,9 +61,12 @@ async function event(db:Database,id:unknown,type:string,actor?:Actor,reason?:str
 async function load(db:Database,id:string,lock=false){
   return (await one(db,"SELECT * FROM orders WHERE id=$1"+(lock?" FOR UPDATE":""),id))??fail(404,"ORDER_NOT_FOUND");
 }
+function ownerOrAdmin(o:Row,a:Actor){
+  return a.role==="ADMIN" || (a.role==="CUSTOMER" && a.id===o.customer_id) ||
+    (a.role==="RESTAURANT" && a.id===o.restaurant_id);
+}
 async function canRead(db:Database,o:Row,a:Actor){
-  if(a.role==="ADMIN" || (a.role==="CUSTOMER" && a.id===o.customer_id) ||
-    (a.role==="RESTAURANT" && a.id===o.restaurant_id)) return;
+  if(ownerOrAdmin(o,a))return;
   if(a.role==="RIDER" && await one(db,"SELECT 1 FROM assignments WHERE order_id=$1 AND rider_id=$2 AND ended_at IS NULL",o.id,a.id))return;
   fail(403,"FORBIDDEN");
 }
@@ -204,9 +207,20 @@ export function registerOrders(app:FastifyInstance,auth:ReturnType<typeof regist
     async(req,reply)=>{
       const actor=await auth(req,reply,all);if(!actor)return reply;
       return tx()(async db=>{
-        const o=await load(db,req.params.id);await canRead(db,o,actor);
-        const assignment=await one(db,"SELECT rider_id FROM assignments WHERE order_id=$1 ORDER BY assigned_at DESC LIMIT 1",o.id);
-        return {...view(o),...assignment};
+        // Read status, rider identity and the rider authorization evidence in one snapshot.
+        // Keep the completed delivery identity for the authorized order receipt; never
+        // treat an ended assignment as an active rider or expose it on cancelled orders.
+        const o=await one(db,`SELECT o.*,a.rider_id AS assigned_rider_id FROM orders o
+          LEFT JOIN LATERAL (
+            SELECT rider_id FROM assignments WHERE order_id=o.id AND (
+              (o.status IN ('READY','PICKED_UP') AND ended_at IS NULL)
+              OR (o.status='DELIVERED' AND ended_at IS NOT NULL AND end_reason='DELIVERED')
+            ) ORDER BY assigned_at DESC,id DESC LIMIT 1
+          ) a ON true WHERE o.id=$1`,req.params.id)??fail(404,"ORDER_NOT_FOUND");
+        const active=o.status==="READY"||o.status==="PICKED_UP";
+        if(!ownerOrAdmin(o,actor)&&!(actor.role==="RIDER"&&active&&actor.id===o.assigned_rider_id))
+          fail(403,"FORBIDDEN");
+        return {...view(o),...(o.assigned_rider_id?{rider_id:o.assigned_rider_id}:{})};
       });
     });
   app.post<{Params:Params,Body:Change}>("/api/orders/:id/status",{schema:{...common,summary:"Advance or cancel an order",params,

@@ -55,6 +55,7 @@ sequenceDiagram
 | A worker stops mid-job | Claims carry a 25-second lease. The worker can reclaim an expired lease. A stale lease token cannot complete a newer claim. |
 | A GEO lookup fails | The worker defers the job for five seconds. If it cannot save that retry, lease recovery still applies. |
 | A rider accepts late | Acceptance checks the database clock after locking, even if expiration cleanup has not run. |
+| An assignment ends | Authorized REST reads select the active rider or the historical completing rider from the same order snapshot; cancellation omits the rider. Former riders lose access. Terminal SSE frames clear rider identity and location. |
 | Tracking loses GPS | A snapshot drops stale coordinates at 60 seconds. Unavailable estimates are null. Delivery reports zero and closes the stream. |
 
 ## Picking a route
@@ -95,8 +96,10 @@ The [schema](migrations/001_core.sql) defines eleven application tables. Separat
 
 - **One process for the API and worker.** The API and worker share a Node.js process. The local wake-up keeps dispatch simple. Scaling to several instances would require coordination for wake-ups and shared rate budgets.
 - **Durable jobs and temporary locations.** PostgreSQL transactions protect assignments across retries. Redis accelerates proximity searches. During a Redis outage, dispatch waits and tracking can lose its ETA.
+- **Dispatch retry policy.** No available rider is a normal wait condition; retries use a bounded delay. A failed dependency also defers dispatch, and expired leases can be reclaimed. The attempt counter records claims, not just permanent failures. There is currently no permanent-failure cap or dead-letter recovery workflow. A persistently bad job can keep retrying and use resources; a production extension should classify permanent errors separately, record failure reasons and support safe operator recovery without abandoning orders waiting for riders.
 - **Polling for tracking.** A shared refresh reads the orders for connected customers roughly every 1.5 seconds. Status changes can trigger earlier refreshes. A reconnect returns the latest snapshot without replaying intermediate events.
 - **Local support classifier.** A multinomial Naive Bayes model chooses an intent from short English training examples, with lightweight phrase normalization and conservative rules for explicit unsupported actions and overdue wording. Read-only tools and response templates use order data. The service avoids external inference latency and can miss unfamiliar phrasing. See [support examples](docs/support.md).
+- **Schema refinements.** The database constrains offer statuses and payment states on orders. Requiring response timestamps on every non-pending offer and constraining payment-event processing statuses are additional integrity checks for a future migration after existing data and fixtures have been validated.
 - **Direct-distance routing.** Two nearby drops can share a pickup. ETA estimates omit traffic, road geometry and time spent at another customer's stop.
 
 [Detailed dispatch diagrams](docs/architecture.md) · [Benchmark and limitations](docs/simulator.md)

@@ -19,6 +19,10 @@ On 23 December, the dedicated Render Free deployment handled 300/300 customer-co
 
 [Hosted bonus verification](hosted-bonus-v085.txt) covers shared pickup routing, surge dispatch and GPS rate limiting. [Render metrics](render-hosted-benchmark-v085.json) provide surrounding CPU and memory samples with timing limitations. The [benchmark guide](../api-benchmark.md) explains the workload, validation rules and latency definitions. Independent customer delivery confirmation and rider offer polling use HTTP. The single tracking check uses SSE. Official evaluation and sustained production capacity remain unverified.
 
+## Local order-lifecycle regression · 23 December 2026
+
+After the rider-identity correction, the unchanged API-only smoke client ran against fresh isolated local PostgreSQL and Redis instances in the engineering test environment (not against Render). It confirmed 12/12 orders with six riders, 12 GPS updates and 170 HTTP/SSE requests. All five checks passed with no reported errors, duplicates or observed capacity violations. Workload completion was 7.237 s; total wall time was 7.598 s. [Raw local smoke report](local-order-lifecycle-smoke-v085.json). This verifies the delivery-confirmation contract after the patch; the earlier 300-order hosted report remains historical evidence, not a new benchmark of this revision.
+
 ## Local simulator evidence (22 December 2026)
 
 ## Phase 11 · v0.8.1
