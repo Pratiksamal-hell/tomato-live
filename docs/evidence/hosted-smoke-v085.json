@@ -1,0 +1,158 @@
+{
+  "profile": "smoke",
+  "target": "https://tomato-live-2wor.onrender.com",
+  "orders": 12,
+  "riders": 6,
+  "checks": {
+    "idempotency": true,
+    "paymentReplay": true,
+    "acceptRace": true,
+    "support": true,
+    "tracking": true
+  },
+  "errors": {},
+  "setupMs": 1704,
+  "created": 12,
+  "ready": 12,
+  "assignments": 12,
+  "delivered": 12,
+  "confirmed": 12,
+  "lastConfirmedMs": 7928,
+  "pings": 12,
+  "rounds": 2,
+  "gpsRounds": [
+    {
+      "round": 1,
+      "slowestMs": 641,
+      "authMs": 93.8,
+      "locationMs": 212.7,
+      "durationMs": 643
+    },
+    {
+      "round": 2,
+      "slowestMs": 351,
+      "authMs": 20.6,
+      "locationMs": 217.9,
+      "durationMs": 352
+    }
+  ],
+  "duplicateOrders": 0,
+  "overCapacityRiders": 0,
+  "firstObservedOfferMs": {
+    "count": 12,
+    "p50": 546,
+    "p95": 1268,
+    "p99": 1268,
+    "max": 1268
+  },
+  "totalWallMs": 10066,
+  "requestCount": 170,
+  "requestMs": {
+    "health": {
+      "count": 1,
+      "p50": 309,
+      "p95": 309,
+      "p99": 309,
+      "max": 309
+    },
+    "ready": {
+      "count": 1,
+      "p50": 389,
+      "p95": 389,
+      "p99": 389,
+      "max": 389
+    },
+    "actors": {
+      "count": 1,
+      "p50": 362,
+      "p95": 362,
+      "p99": 362,
+      "max": 362
+    },
+    "gps": {
+      "count": 12,
+      "p50": 350,
+      "p95": 641,
+      "p99": 641,
+      "max": 641
+    },
+    "create": {
+      "count": 13,
+      "p50": 146,
+      "p95": 313,
+      "p99": 313,
+      "max": 313
+    },
+    "payment": {
+      "count": 13,
+      "p50": 118,
+      "p95": 242,
+      "p99": 242,
+      "max": 242
+    },
+    "ACCEPTED": {
+      "count": 12,
+      "p50": 118,
+      "p95": 392,
+      "p99": 392,
+      "max": 392
+    },
+    "READY": {
+      "count": 12,
+      "p50": 116,
+      "p95": 353,
+      "p99": 353,
+      "max": 353
+    },
+    "offers": {
+      "count": 54,
+      "p50": 128,
+      "p95": 394,
+      "p99": 406,
+      "max": 406
+    },
+    "accept": {
+      "count": 13,
+      "p50": 142,
+      "p95": 260,
+      "p99": 260,
+      "max": 260
+    },
+    "PICKED_UP": {
+      "count": 12,
+      "p50": 125,
+      "p95": 403,
+      "p99": 403,
+      "max": 403
+    },
+    "SSEheaders": {
+      "count": 1,
+      "p50": 113,
+      "p95": 113,
+      "p99": 113,
+      "max": 113
+    },
+    "support": {
+      "count": 1,
+      "p50": 286,
+      "p95": 286,
+      "p99": 286,
+      "max": 286
+    },
+    "DELIVERED": {
+      "count": 12,
+      "p50": 121,
+      "p95": 286,
+      "p99": 286,
+      "max": 286
+    },
+    "confirm": {
+      "count": 12,
+      "p50": 116,
+      "p95": 277,
+      "p99": 277,
+      "max": 277
+    }
+  },
+  "pass": true
+}

@@ -1,0 +1,8 @@
+Tomato Live v0.8.5 - Hosted bonus verification
+Date: 23 December 2026
+Target: https://tomato-live-2wor.onrender.com/api
+Command: npm run bonus:check -- --render
+
+PASS: shared pickup, nearer drop first, customer denied, route cleared
+PASS: no offer observed at 6.1 km with two READY orders, offer observed with three
+PASS: GPS 61 returned 429 with Retry-After, route and second rider GPS still accessible
