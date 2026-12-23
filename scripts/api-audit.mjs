@@ -4,14 +4,15 @@ export const profiles={
   smoke:{orders:12,riders:6,window:6000},
   intermediate:{orders:50,riders:25,window:25000},
   medium:{orders:100,riders:50,window:50000},
+  large:{orders:200,riders:75,window:100000},
   demo:{orders:200,riders:100,window:90000},
   benchmark:{orders:300,riders:100,window:100000}
 };
 export function plan(args){
   const [name,mode]=args;
   if(!Object.hasOwn(profiles,name)||args.length>2||(mode!==undefined&&mode!=="--render"))
-    throw Error("Use gps, smoke, intermediate, medium, demo or benchmark with optional --render");
-  if(mode && !["gps","smoke","intermediate","medium"].includes(name))throw Error("Hosted runs are limited to gps, smoke, intermediate and medium");
+    throw Error("Use gps, smoke, intermediate, medium, large, demo or benchmark with optional --render");
+  if(mode && !["gps","smoke","intermediate","medium","large"].includes(name))throw Error("Hosted runs are limited to gps, smoke, intermediate, medium and large");
   return {...profiles[name],name,base:mode?"https://tomato-live-2wor.onrender.com":"http://127.0.0.1:3000"};
 }
 export function stats(ms){
@@ -69,6 +70,9 @@ export function passed(r){
     r.gpsRounds?.length===3 && r.gpsRounds.every(x=>Number.isFinite(x.durationMs)&&x.durationMs>=0) &&
     r.pings===300 && r.created===0 && r.requestCount===303 &&
     r.gpsTiming?.measured===300 && r.gpsTiming.missing===0 && !Object.keys(r.errors).length;
+  if(r.profile==="large" && !(r.orders===200 && r.riders===75 &&
+    Array.isArray(r.gpsRounds) && r.gpsRounds.length===r.rounds && r.gpsRounds.every(x=>Number.isFinite(x.durationMs)&&x.durationMs>=0) &&
+    Number.isSafeInteger(r.pings) && r.gpsTiming?.measured===r.pings && r.gpsTiming?.missing===0))return false;
   return r.created===r.orders && r.ready===r.orders && r.assignments===r.orders &&
     r.delivered===r.orders && r.confirmed===r.orders && r.firstObservedOfferMs?.count===r.orders &&
     r.lastConfirmedMs>0 && r.lastConfirmedMs<=120000 && r.rounds>=2 &&

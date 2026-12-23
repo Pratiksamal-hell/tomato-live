@@ -1,0 +1,118 @@
+{
+  "profile": "large",
+  "target": "https://tomato-live-2wor.onrender.com",
+  "orders": 200,
+  "riders": 75,
+  "checks": {
+    "idempotency": true
+  },
+  "errors": {
+    "payment.401": 2
+  },
+  "runStartUtc": "2026-12-23T10:35:07.379Z",
+  "gpsStartUtc": "2026-12-23T10:35:08.813Z",
+  "maxConcurrentGps": 50,
+  "workloadStartUtc": "2026-12-23T10:35:10.384Z",
+  "setupMs": 3005,
+  "finishedUtc": "2026-12-23T10:35:16.303Z",
+  "created": 2,
+  "ready": 0,
+  "assignments": 0,
+  "delivered": 0,
+  "confirmed": 0,
+  "lastConfirmedMs": 0,
+  "pings": 75,
+  "rounds": 1,
+  "gpsRounds": [
+    {
+      "round": 1,
+      "slowestMs": 1563,
+      "authMs": 93.5,
+      "locationMs": 3.9,
+      "startUtc": "2026-12-23T10:35:08.813Z",
+      "durationMs": 1571
+    }
+  ],
+  "duplicateOrders": 0,
+  "overCapacityRiders": 0,
+  "firstObservedOfferMs": null,
+  "gpsTiming": {
+    "measured": 75,
+    "missing": 0,
+    "authMs": {
+      "count": 75,
+      "p50": 96,
+      "p95": 199,
+      "p99": 201,
+      "max": 201
+    },
+    "locationMs": {
+      "count": 75,
+      "p50": 11,
+      "p95": 208,
+      "p99": 306,
+      "max": 306
+    },
+    "outsideHandlerMs": {
+      "count": 75,
+      "p50": 642,
+      "p95": 1338,
+      "p99": 1466,
+      "max": 1466
+    }
+  },
+  "totalWallMs": 8925,
+  "requestCount": 87,
+  "requestMs": {
+    "health": {
+      "count": 1,
+      "p50": 316,
+      "p95": 316,
+      "p99": 316,
+      "max": 316
+    },
+    "ready": {
+      "count": 1,
+      "p50": 882,
+      "p95": 882,
+      "p99": 882,
+      "max": 882
+    },
+    "actors": {
+      "count": 1,
+      "p50": 234,
+      "p95": 234,
+      "p99": 234,
+      "max": 234
+    },
+    "gps": {
+      "count": 75,
+      "p50": 946,
+      "p95": 1437,
+      "p99": 1562,
+      "max": 1562
+    },
+    "create": {
+      "count": 3,
+      "p50": 131,
+      "p95": 433,
+      "p99": 433,
+      "max": 433
+    },
+    "payment": {
+      "count": 2,
+      "p50": 109,
+      "p95": 396,
+      "p99": 396,
+      "max": 396
+    },
+    "cleanup": {
+      "count": 4,
+      "p50": 160,
+      "p95": 252,
+      "p99": 252,
+      "max": 252
+    }
+  },
+  "pass": false
+}

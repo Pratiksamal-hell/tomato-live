@@ -23,7 +23,7 @@ function recordGps(headers,ms,round){
   round.authMs=match?Number(match[1]):null;
   round.locationMs=match?Number(match[2]):null;
 }
-const report={profile:name,target:base,orders,riders,checks,errors};
+const report={profile:name,target:base,orders,riders,checks,errors,runStartUtc:new Date().toISOString()};
 let started,ready=0,delivered=0,confirmed=0,pings=0,rounds=0,lastConfirmedMs=0;
 let running=true,raced=false,progress;
 const elapsed=()=>now()-started;
@@ -194,7 +194,7 @@ async function main(){
     const begin=now();
     const round={round:n+1,slowestMs:0,authMs:null,locationMs:null};
     gpsRounds.push(round);
-    if(name==="gps")round.startUtc=new Date().toISOString();
+    round.startUtc=new Date().toISOString();
     await pool(a.riders,gpsConcurrency,async(r,i)=>{
       const angle=i*2.4+n*.05, radius=.002+(i%20)*.0007;
       await call("gps",route(r)+"/location",r,{lat:near.lat+radius*Math.cos(angle),lng:near.lng+radius*Math.sin(angle)},200,{},round);
@@ -204,10 +204,8 @@ async function main(){
     if(name==="gps")console.log("GPS round",n+1,"| ms",round.durationMs,"| cumulative pings",pings);
     if(round.durationMs>5000 && !errors["gps.overrun"])error("gps.overrun");
   }
-  if(name==="gps"){
-    report.gpsStartUtc=new Date().toISOString();
-    report.maxConcurrentGps=gpsConcurrency;
-  }
+  report.gpsStartUtc=new Date().toISOString();
+  report.maxConcurrentGps=gpsConcurrency;
   const initial=now();
   await gps();
   if(pings!==riders || Object.keys(errors).length)return;
@@ -219,7 +217,7 @@ async function main(){
     }
     return;
   }
-  started=now();report.setupMs=Math.ceil(started-sessionStart);
+  started=now();report.workloadStartUtc=new Date().toISOString();report.setupMs=Math.ceil(started-sessionStart);
   const producer=pool(Array.from({length:orders},(_,i)=>i),12,i=>create(i,a),()=>!running||elapsed()>=120000||Object.keys(errors).length>0);
   progress=setInterval(()=>console.log(Math.round(elapsed()/1000)+"s",{ready,delivered,confirmed,pings,errors}),15000);
   let moving=null;
@@ -249,10 +247,8 @@ async function main(){
 }
 try{await main();}catch(e){error(reason(e));}
 const gpsTiming=gpsBreakdown(gpsPairs);
-if(name==="gps"){
-  report.finishedUtc=new Date().toISOString();
-  if(gpsTiming.missing)error("gps.timingMissing");
-}
+report.finishedUtc=new Date().toISOString();
+if((name==="gps"||name==="large")&&gpsTiming.missing)error("gps.timingMissing");
 Object.assign(report,{created:jobs.size,ready,assignments:audit.accepted.size,delivered,confirmed,
   lastConfirmedMs:Math.ceil(lastConfirmedMs),pings,rounds,gpsRounds,duplicateOrders:audit.duplicates.size,
   overCapacityRiders:audit.over.size,firstObservedOfferMs:stats(latencies),

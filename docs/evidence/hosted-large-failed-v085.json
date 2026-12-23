@@ -1,0 +1,223 @@
+{
+  "profile": "large",
+  "target": "https://tomato-live-2wor.onrender.com",
+  "orders": 200,
+  "riders": 75,
+  "checks": {
+    "idempotency": true,
+    "paymentReplay": true,
+    "acceptRace": true,
+    "support": true,
+    "tracking": true
+  },
+  "errors": {
+    "gps.overrun": 1
+  },
+  "runStartUtc": "2026-12-23T10:38:18.906Z",
+  "gpsStartUtc": "2026-12-23T10:38:19.783Z",
+  "maxConcurrentGps": 50,
+  "workloadStartUtc": "2026-12-23T10:38:21.287Z",
+  "setupMs": 2382,
+  "finishedUtc": "2026-12-23T10:38:54.286Z",
+  "created": 47,
+  "ready": 47,
+  "assignments": 37,
+  "delivered": 37,
+  "confirmed": 37,
+  "lastConfirmedMs": 25692,
+  "pings": 375,
+  "rounds": 5,
+  "gpsRounds": [
+    {
+      "round": 1,
+      "slowestMs": 1477,
+      "authMs": 7.6,
+      "locationMs": 91.5,
+      "startUtc": "2026-12-23T10:38:19.783Z",
+      "durationMs": 1505
+    },
+    {
+      "round": 2,
+      "slowestMs": 1493,
+      "authMs": 92.6,
+      "locationMs": 6.4,
+      "startUtc": "2026-12-23T10:38:24.797Z",
+      "durationMs": 1789
+    },
+    {
+      "round": 3,
+      "slowestMs": 1791,
+      "authMs": 93.6,
+      "locationMs": 92,
+      "startUtc": "2026-12-23T10:38:29.791Z",
+      "durationMs": 2200
+    },
+    {
+      "round": 4,
+      "slowestMs": 1659,
+      "authMs": 189.1,
+      "locationMs": 6,
+      "startUtc": "2026-12-23T10:38:34.784Z",
+      "durationMs": 1665
+    },
+    {
+      "round": 5,
+      "slowestMs": 9959,
+      "authMs": 301.8,
+      "locationMs": 712.7,
+      "startUtc": "2026-12-23T10:38:39.793Z",
+      "durationMs": 9960
+    }
+  ],
+  "duplicateOrders": 0,
+  "overCapacityRiders": 0,
+  "firstObservedOfferMs": {
+    "count": 37,
+    "p50": 2399,
+    "p95": 4506,
+    "p99": 6120,
+    "max": 6120
+  },
+  "gpsTiming": {
+    "measured": 375,
+    "missing": 0,
+    "authMs": {
+      "count": 375,
+      "p50": 97,
+      "p95": 302,
+      "p99": 804,
+      "max": 913
+    },
+    "locationMs": {
+      "count": 375,
+      "p50": 92,
+      "p95": 913,
+      "p99": 1202,
+      "max": 1297
+    },
+    "outsideHandlerMs": {
+      "count": 375,
+      "p50": 625,
+      "p95": 1572,
+      "p99": 2389,
+      "max": 8945
+    }
+  },
+  "totalWallMs": 35381,
+  "requestCount": 1189,
+  "requestMs": {
+    "health": {
+      "count": 1,
+      "p50": 302,
+      "p95": 302,
+      "p99": 302,
+      "max": 302
+    },
+    "ready": {
+      "count": 1,
+      "p50": 163,
+      "p95": 163,
+      "p99": 163,
+      "max": 163
+    },
+    "actors": {
+      "count": 1,
+      "p50": 410,
+      "p95": 410,
+      "p99": 410,
+      "max": 410
+    },
+    "gps": {
+      "count": 375,
+      "p50": 970,
+      "p95": 1669,
+      "p99": 2486,
+      "max": 9958
+    },
+    "create": {
+      "count": 48,
+      "p50": 192,
+      "p95": 2261,
+      "p99": 3305,
+      "max": 3305
+    },
+    "payment": {
+      "count": 48,
+      "p50": 145,
+      "p95": 818,
+      "p99": 1121,
+      "max": 1121
+    },
+    "ACCEPTED": {
+      "count": 47,
+      "p50": 127,
+      "p95": 604,
+      "p99": 1438,
+      "max": 1438
+    },
+    "READY": {
+      "count": 47,
+      "p50": 129,
+      "p95": 1529,
+      "p99": 2479,
+      "max": 2479
+    },
+    "offers": {
+      "count": 450,
+      "p50": 144,
+      "p95": 1313,
+      "p99": 1643,
+      "max": 9736
+    },
+    "accept": {
+      "count": 38,
+      "p50": 180,
+      "p95": 3382,
+      "p99": 4440,
+      "max": 4440
+    },
+    "PICKED_UP": {
+      "count": 37,
+      "p50": 125,
+      "p95": 1436,
+      "p99": 1673,
+      "max": 1673
+    },
+    "SSEheaders": {
+      "count": 1,
+      "p50": 113,
+      "p95": 113,
+      "p99": 113,
+      "max": 113
+    },
+    "support": {
+      "count": 1,
+      "p50": 203,
+      "p95": 203,
+      "p99": 203,
+      "max": 203
+    },
+    "DELIVERED": {
+      "count": 37,
+      "p50": 158,
+      "p95": 1568,
+      "p99": 1579,
+      "max": 1579
+    },
+    "confirm": {
+      "count": 37,
+      "p50": 125,
+      "p95": 1450,
+      "p99": 4155,
+      "max": 4155
+    },
+    "cleanup": {
+      "count": 20,
+      "p50": 211,
+      "p95": 2521,
+      "p99": 3793,
+      "max": 3793
+    }
+  },
+  "pass": false
+}

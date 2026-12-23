@@ -12,12 +12,13 @@ Follow the [setup instructions](../README.md) with Node 24, dedicated test stora
 | `npm run api:smoke` | 12 | 6 | 6 s |
 | `node --env-file-if-exists=.env scripts/api-run.mjs intermediate` | 50 | 25 | 25 s |
 | `node --env-file-if-exists=.env scripts/api-run.mjs medium` | 100 | 50 | 50 s |
+| `node --env-file-if-exists=.env scripts/api-run.mjs large` | 200 | 75 | 100 s |
 | `npm run api:demo` | 200 | 100 | 90 s |
 | `npm run api:benchmark` | 300 | 100 | 100 s |
 
 The default target is http://127.0.0.1:3000. A local API can still use hosted Neon and Upstash. Check quotas and isolate the data first. The recorded benchmark used 7,608 HTTP requests. Storage operations have different counts. A run writes synthetic users, payments and orders that remain in storage. On failure the client attempts to finish pickups or cancel outstanding orders. This is best effort.
 
-For the project owner's deployment only, `npm run api:smoke -- --render` targets https://tomato-live-2wor.onrender.com. Set RENDER_PAYMENT_WEBHOOK_SECRET privately in the client environment to the evaluation webhook signing value. It is separate from the local payment secret. Redirects are disabled. After a successful smoke check, run `node scripts/api-run.mjs intermediate --render` once from the project root. It uses the same environment variable and fixed Render URL. After reviewing the intermediate report and storage usage, the next command is `node scripts/api-run.mjs medium --render`. The client also accepts the GPS-only check below. Hosted demo and benchmark remain disabled. The evaluation hooks and published test signing value belong only on synthetic test infrastructure.
+For the project owner's deployment only, `npm run api:smoke -- --render` targets https://tomato-live-2wor.onrender.com. Set RENDER_PAYMENT_WEBHOOK_SECRET privately in the client environment to the evaluation webhook signing value. It is separate from the local payment secret. Redirects are disabled. After a successful smoke check, run `node scripts/api-run.mjs intermediate --render` once from the project root. It uses the same environment variable and fixed Render URL. After reviewing the intermediate report and storage usage, the next command is `node scripts/api-run.mjs medium --render`. The client also accepts the GPS-only check and the controlled large profile below. Hosted demo and benchmark remain disabled. The evaluation hooks and published test signing value belong only on synthetic test infrastructure.
 
 ### Hosted GPS isolation
 
@@ -29,7 +30,13 @@ The runner checks health and readiness, creates actors once, then schedules 100 
 
 Stop local servers that share the deployment’s storage. Wait at least 60 seconds after the previous simulation so its riders go offline. Check the Redis read and write totals before and after the run. The change includes other traffic and may lag. HTTP requests and Redis commands have different counts.
 
-The intermediate and medium profiles both schedule two orders per second. Medium doubles the rider count and duration while keeping the same order rate. Use each to check GPS timing, customer confirmations and request latency under a larger workload. The 120-second safety cutoff is the same as the benchmark. A pass alone cannot establish 300-order capacity. Check the target URL and keep the generated report for review before increasing load.
+The intermediate, medium and large profiles all schedule two orders per second. Medium doubles the rider count and duration while keeping the same order rate. Use each to check GPS timing, customer confirmations and request latency under a larger workload. The 120-second safety cutoff is the same as the benchmark. A pass alone cannot establish 300-order capacity. Check the target URL and keep the generated report for review before increasing load.
+
+### Hosted large workload
+
+After passing medium and GPS isolation and reviewing provider usage, the project owner may run `node scripts/api-run.mjs large --render` once on the synthetic evaluation deployment with the private hosted payment signing secret. The fixed workload schedules 200 orders over 100 seconds with 75 riders. The existing five-second GPS interval, 50-request GPS concurrency cap, 120-second order deadline, invariant checks and best-effort cleanup remain in place. The large profile also requires complete GPS timing evidence. The report includes UTC timestamps for session start, initial GPS, order workload start, every GPS round and completion. Match provider samples to those timestamps, allowing for clock and metrics collection differences. Review all outcomes before increasing load.
+
+On 23 December 2026, the hosted GPS-only run reported 300/300 successful updates, three round durations of 2751, 3025 and 2650 ms, GPS p95 of 2038 ms, no missing timing measurements and no errors. See [hosted GPS evidence](evidence/hosted-gps-v085.json). This isolates the location workload and does not measure full mixed-load capacity.
 
 ## Read the report
 

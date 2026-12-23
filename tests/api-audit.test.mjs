@@ -104,3 +104,19 @@ it("requires complete timing evidence even if all GPS writes succeeded",()=>{
   expect(passed({...r,gpsTiming:{measured:300,missing:1}})).toBe(false);
   expect(passed({...r,gpsRounds:[{},...r.gpsRounds.slice(1)]})).toBe(false);
 });
+
+it("permits only the fixed large profile and preserves the mixed workload success gates",()=>{
+  const local=plan(["large"]);
+  expect(local).toEqual({name:"large",orders:200,riders:75,window:100000,base:"http://127.0.0.1:3000"});
+  expect(plan(["large","--render"])).toEqual({...local,base:"https://tomato-live-2wor.onrender.com"});
+  for(const args of [["large","https://example.org"],["large","--render","extra"],["demo","--render"],["benchmark","--render"]])
+    expect(()=>plan(args)).toThrow();
+  const r={profile:"large",orders:200,riders:75,created:200,ready:200,assignments:200,delivered:200,confirmed:200,
+    firstObservedOfferMs:{count:200},lastConfirmedMs:107000,rounds:22,pings:1650,duplicateOrders:0,overCapacityRiders:0,
+    gpsRounds:Array.from({length:22},()=>({durationMs:5000})),gpsTiming:{measured:1650,missing:0},
+    checks:{idempotency:true,paymentReplay:true,acceptRace:true,support:true,tracking:true},errors:{}};
+  expect(passed(r)).toBe(true);
+  for(const change of [{orders:201},{riders:74},{confirmed:199},{pings:1649},{gpsTiming:{measured:1649,missing:1}},
+    {lastConfirmedMs:120001},{gpsRounds:[]},{gpsRounds:undefined},{gpsTiming:undefined},{pings:undefined},{duplicateOrders:1},{overCapacityRiders:1},{errors:{"gps.overrun":1}}])
+    expect(passed({...r,...change})).toBe(false);
+});
