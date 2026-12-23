@@ -5,13 +5,14 @@ import {plan,stats,events,Audit,passed,gpsBreakdown} from "./api-audit.mjs";
 
 const {base,name,orders,riders,window}=plan(process.argv.slice(2));
 console.log("Profile",name,"| Target",base,"| Orders",orders,"| Riders",riders);
-const secret=base.startsWith("https:")?process.env.RENDER_PAYMENT_WEBHOOK_SECRET:process.env.PAYMENT_WEBHOOK_SECRET;
-if(!secret)throw Error("Missing signing secret. See docs/api-benchmark.md");
+const secret=orders===0?undefined:base.startsWith("https:")?process.env.RENDER_PAYMENT_WEBHOOK_SECRET:process.env.PAYMENT_WEBHOOK_SECRET;
+if(orders>0 && !secret)throw Error("Missing signing secret. See docs/api-benchmark.md");
 const now=()=>performance.now();
 const sessionStart=now();
 const samples=new Map(),jobs=new Map(),audit=new Audit(),inflight=new Set(),seen=new Set();
 const errors={},checks={},latencies=[];
 const gpsRounds=[],gpsPairs=[];
+const gpsConcurrency=50;
 function recordGps(headers,ms,round){
 
   const timing=headers.get("server-timing")??"";
@@ -193,13 +194,19 @@ async function main(){
     const begin=now();
     const round={round:n+1,slowestMs:0,authMs:null,locationMs:null};
     gpsRounds.push(round);
-    await pool(a.riders,50,async(r,i)=>{
+    if(name==="gps")round.startUtc=new Date().toISOString();
+    await pool(a.riders,gpsConcurrency,async(r,i)=>{
       const angle=i*2.4+n*.05, radius=.002+(i%20)*.0007;
       await call("gps",route(r)+"/location",r,{lat:near.lat+radius*Math.cos(angle),lng:near.lng+radius*Math.sin(angle)},200,{},round);
       pings++;
     });
     round.durationMs=Math.ceil(now()-begin);
+    if(name==="gps")console.log("GPS round",n+1,"| ms",round.durationMs,"| cumulative pings",pings);
     if(round.durationMs>5000 && !errors["gps.overrun"])error("gps.overrun");
+  }
+  if(name==="gps"){
+    report.gpsStartUtc=new Date().toISOString();
+    report.maxConcurrentGps=gpsConcurrency;
   }
   const initial=now();
   await gps();
@@ -241,10 +248,15 @@ async function main(){
   }
 }
 try{await main();}catch(e){error(reason(e));}
+const gpsTiming=gpsBreakdown(gpsPairs);
+if(name==="gps"){
+  report.finishedUtc=new Date().toISOString();
+  if(gpsTiming.missing)error("gps.timingMissing");
+}
 Object.assign(report,{created:jobs.size,ready,assignments:audit.accepted.size,delivered,confirmed,
   lastConfirmedMs:Math.ceil(lastConfirmedMs),pings,rounds,gpsRounds,duplicateOrders:audit.duplicates.size,
   overCapacityRiders:audit.over.size,firstObservedOfferMs:stats(latencies),
-  gpsTiming:gpsBreakdown(gpsPairs),
+  gpsTiming,
   totalWallMs:Math.ceil(now()-sessionStart),
   requestCount:[...samples.values()].reduce((n,a)=>n+a.length,0),
   requestMs:Object.fromEntries([...samples].map(([k,v])=>[k,stats(v)]))});

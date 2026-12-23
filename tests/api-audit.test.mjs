@@ -63,13 +63,13 @@ it("fails closed if any required check, delivery, movement or deadline is missin
     expect(passed({...r,...change})).toBe(false);
 });
 
-it("keeps the 100-rider GPS preflight local and requires every ping within budget",()=>{
+it("defaults the 100-rider GPS preflight to localhost and requires every ping within budget",()=>{
   expect(plan(["gps"])).toMatchObject({orders:0,riders:100,base:"http://127.0.0.1:3000"});
-  expect(()=>plan(["gps","--render"])).toThrow();
-  const r={profile:"gps",orders:0,riders:100,rounds:3,pings:300,errors:{},
+  expect(plan(["gps","--render"])).toEqual({...plan(["gps"]),base:"https://tomato-live-2wor.onrender.com"});
+  const r={profile:"gps",orders:0,riders:100,rounds:3,pings:300,errors:{},created:0,requestCount:303,gpsTiming:{measured:300,missing:0},
     gpsRounds:[{durationMs:5000},{durationMs:1210},{durationMs:1400}]};
   expect(passed(r)).toBe(true);
-  for(const changes of [{pings:299},{rounds:2},{errors:{"gps.overrun":1}}])
+  for(const changes of [{pings:299},{created:1},{requestCount:304},{gpsTiming:{measured:299,missing:1}},{rounds:2},{errors:{"gps.overrun":1}}])
     expect(passed({...r,...changes})).toBe(false);
   r.gpsRounds[0].durationMs++;
   expect(passed(r)).toBe(false);
@@ -79,7 +79,7 @@ it("allows the fixed 50-order run only on localhost or the explicit project host
   const workload={orders:50,riders:25,window:25000};
   expect(plan(["intermediate"])).toMatchObject({...workload,base:"http://127.0.0.1:3000"});
   expect(plan(["intermediate","--render"])).toMatchObject({...workload,base:"https://tomato-live-2wor.onrender.com"});
-  for(const args of [["intermediate","https://example.org"],["intermediate","--render","extra"],["benchmark","--render"],["demo","--render"],["gps","--render"]])
+  for(const args of [["intermediate","https://example.org"],["intermediate","--render","extra"],["benchmark","--render"],["demo","--render"],["gps","--render","extra"],["gps","https://example.org"]])
     expect(()=>plan(args)).toThrow();
 });
 
@@ -95,4 +95,12 @@ it("pairs GPS stage measurements per response and excludes missing headers",()=>
     {ms:600,authMs:null,locationMs:null}]);
   expect(result).toMatchObject({measured:2,missing:1,outsideHandlerMs:{p50:40,max:50}});
   expect(gpsBreakdown([]).authMs).toBeNull();
+});
+
+it("requires complete timing evidence even if all GPS writes succeeded",()=>{
+  const r={profile:"gps",orders:0,riders:100,rounds:3,pings:300,errors:{},created:0,requestCount:303,
+    gpsRounds:Array.from({length:3},()=>({durationMs:1000})),gpsTiming:{measured:300,missing:0}};
+  expect(passed({...r,gpsTiming:undefined})).toBe(false);
+  expect(passed({...r,gpsTiming:{measured:300,missing:1}})).toBe(false);
+  expect(passed({...r,gpsRounds:[{},...r.gpsRounds.slice(1)]})).toBe(false);
 });

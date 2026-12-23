@@ -1,0 +1,106 @@
+{
+  "profile": "gps",
+  "target": "https://tomato-live-2wor.onrender.com",
+  "orders": 0,
+  "riders": 100,
+  "checks": {},
+  "errors": {},
+  "gpsStartUtc": "2026-12-23T10:28:24.121Z",
+  "maxConcurrentGps": 50,
+  "finishedUtc": "2026-12-23T10:28:36.775Z",
+  "created": 0,
+  "ready": 0,
+  "assignments": 0,
+  "delivered": 0,
+  "confirmed": 0,
+  "lastConfirmedMs": 0,
+  "pings": 300,
+  "rounds": 3,
+  "gpsRounds": [
+    {
+      "round": 1,
+      "slowestMs": 2252,
+      "authMs": 101.3,
+      "locationMs": 96.1,
+      "startUtc": "2026-12-23T10:28:24.122Z",
+      "durationMs": 2751
+    },
+    {
+      "round": 2,
+      "slowestMs": 3023,
+      "authMs": 95.5,
+      "locationMs": 4.7,
+      "startUtc": "2026-12-23T10:28:29.131Z",
+      "durationMs": 3025
+    },
+    {
+      "round": 3,
+      "slowestMs": 2039,
+      "authMs": 907.2,
+      "locationMs": 92.2,
+      "startUtc": "2026-12-23T10:28:34.125Z",
+      "durationMs": 2650
+    }
+  ],
+  "duplicateOrders": 0,
+  "overCapacityRiders": 0,
+  "firstObservedOfferMs": null,
+  "gpsTiming": {
+    "measured": 300,
+    "missing": 0,
+    "authMs": {
+      "count": 300,
+      "p50": 100,
+      "p95": 394,
+      "p99": 1307,
+      "max": 1392
+    },
+    "locationMs": {
+      "count": 300,
+      "p50": 92,
+      "p95": 1214,
+      "p99": 1520,
+      "max": 1623
+    },
+    "outsideHandlerMs": {
+      "count": 300,
+      "p50": 698,
+      "p95": 1718,
+      "p99": 2144,
+      "max": 2923
+    }
+  },
+  "totalWallMs": 14823,
+  "requestCount": 303,
+  "requestMs": {
+    "health": {
+      "count": 1,
+      "p50": 314,
+      "p95": 314,
+      "p99": 314,
+      "max": 314
+    },
+    "ready": {
+      "count": 1,
+      "p50": 1582,
+      "p95": 1582,
+      "p99": 1582,
+      "max": 1582
+    },
+    "actors": {
+      "count": 1,
+      "p50": 272,
+      "p95": 272,
+      "p99": 272,
+      "max": 272
+    },
+    "gps": {
+      "count": 300,
+      "p50": 1019,
+      "p95": 2038,
+      "p99": 2252,
+      "max": 3022
+    }
+  },
+  "pass": true
+}
