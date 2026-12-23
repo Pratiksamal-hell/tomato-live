@@ -11,7 +11,7 @@ npm ci --include=dev
 npm run check
 ```
 
-The check validates TypeScript, runs 115 Vitest cases across 16 files, and builds the application. No hosted credentials are needed for these tests. The suite includes two explicit regression checks covering the ten evaluator paths, bearer authentication declarations, idempotency header, webhook signature header, SSE media type, actor request/response fields, order fields and offer response fields. Other integration tests exercise functional behavior. A schema assertion alone does not prove a deployed operation works.
+The check validates TypeScript, runs 123 Vitest cases across 18 files, and builds the application. No hosted credentials are needed for these tests. The suite includes two explicit regression checks covering the ten evaluator paths, bearer authentication declarations, idempotency header, webhook signature header, SSE media type, actor request/response fields, order fields and offer response fields. Other integration tests exercise functional behavior. A schema assertion alone does not prove a deployed operation works.
 
 ## 2. Verify the live deployment
 
@@ -50,6 +50,13 @@ The built-in recording was collected from an isolated earlier v0.8.2 HTTP/SSE in
 
 - `.env` and real keys are excluded from Git. Use `.env.example` only as a template; never publish database URLs with passwords, Redis tokens, real signing keys or JWTs.
 - The preliminary Git audit on 23 December found no unexpected sensitive filenames and no matches for the selected common credential patterns in reachable commits. Pattern checks do not prove that every possible secret is absent; review provider alerts, exact known exposed values and screenshots privately.
+- Run the known-value check locally after loading the actual private values for this repository:
+
+  ```cmd
+  npm run security:check
+  ```
+
+  The scanner loads the local ignored `.env` and existing process environment, checks all reachable local commit snapshots for the exact loaded database URL, encoded and decoded password, Redis REST token, JWT secret and payment secret, and includes optional `RENDER_PAYMENT_WEBHOOK_SECRET` and `GEMINI_API_KEY` if present. It outputs only source names, counts and redacted matching commit/file references. Exit 0 means no matches for the supplied values with required sources available, exit 1 indicates a match, and exit 2 indicates incomplete coverage or an error. Never paste credential values or `.env` into a chat, screenshot or report. If the deployed values differ, repeat with the actual values in an environment file outside the repository (for example, `node --env-file="C:\private\tomato-audit.env" scripts/secret-audit.mjs`). Existing process environment variables take precedence, so use a fresh terminal without conflicting overrides. Include the organizer's mock signing fixture in the private inputs when checking its absence from Git. The audit does not cover unknown/rotated values, remote-only or unreachable commits, commit messages, screenshot OCR, or arbitrary derived encodings. It is a supplemental check, not a guarantee.
 - Keep the Render evaluation deployment and storage isolated. If a credential is exposed, rotate real credentials and update affected configuration; preserve the organizer's required mock test fixture.
 - The live service runs on free-tier infrastructure. Cold starts, quota exhaustion and maintenance can affect availability. Check Render, Neon and Upstash on the judging dates. There is no always-on or future-uptime guarantee.
 - The 300-order hosted API run and bonus checks passed on 23 December. Official scoring remains pending. The code has not been certified for unrestricted production use.

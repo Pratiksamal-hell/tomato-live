@@ -96,7 +96,7 @@ The [schema](migrations/001_core.sql) defines eleven application tables. Separat
 - **One process for the API and worker.** The API and worker share a Node.js process. The local wake-up keeps dispatch simple. Scaling to several instances would require coordination for wake-ups and shared rate budgets.
 - **Durable jobs and temporary locations.** PostgreSQL transactions protect assignments across retries. Redis accelerates proximity searches. During a Redis outage, dispatch waits and tracking can lose its ETA.
 - **Polling for tracking.** A shared refresh reads the orders for connected customers roughly every 1.5 seconds. Status changes can trigger earlier refreshes. A reconnect returns the latest snapshot without replaying intermediate events.
-- **Local support classifier.** A multinomial Naive Bayes model chooses an intent from short English training examples. Read-only tools and response templates use order data. The service avoids external inference latency and can miss unfamiliar phrasing. See [support examples](docs/support.md).
+- **Local support classifier.** A multinomial Naive Bayes model chooses an intent from short English training examples, with lightweight phrase normalization and conservative rules for explicit unsupported actions and overdue wording. Read-only tools and response templates use order data. The service avoids external inference latency and can miss unfamiliar phrasing. See [support examples](docs/support.md).
 - **Direct-distance routing.** Two nearby drops can share a pickup. ETA estimates omit traffic, road geometry and time spent at another customer's stop.
 
 [Detailed dispatch diagrams](docs/architecture.md) · [Benchmark and limitations](docs/simulator.md)

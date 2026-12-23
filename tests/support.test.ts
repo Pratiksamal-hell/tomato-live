@@ -59,6 +59,18 @@ it("does not follow invented status instructions or change orders",async()=>{
   expect((await ask(id,"cancel my order")).json().intent).toBe("OTHER");
   expect((await ask(id,"Where is my order?")).json().status).toBe("PLACED");
 });
+it("grounds colloquial support queries and keeps mixed requests read-only",async()=>{
+  const {id}=(await order()).json();
+  const track=(await ask(id,"Could I have the latest news about my dinner?")).json();
+  expect(track).toMatchObject({status:"PLACED",intent:"TRACK",eta_minutes:null,
+    tools_called:["get_order","get_tracking"]});
+  const delay=(await ask(id,"My food was meant to be here by now.")).json();
+  expect(delay).toMatchObject({status:"PLACED",intent:"DELAY",delay_reason:"PAYMENT_PENDING",
+    tools_called:["get_order","get_tracking","classify_delay"]});
+  const mixed=(await ask(id,"Refund my order because it's late.")).json();
+  expect(mixed).toMatchObject({status:"PLACED",intent:"OTHER",tools_called:["get_order"]});
+  expect((await ask(id,"Where is my order?")).json().status).toBe("PLACED");
+});
 it("validates blank input and malformed order IDs",async()=>{
   expect((await ask(randomUUID(),"  ")).statusCode).toBe(400);
   expect((await ask("bad","why late")).statusCode).toBe(400);

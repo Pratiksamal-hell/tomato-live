@@ -31,7 +31,7 @@ The earlier [local SQL-assisted simulator](docs/evidence/phase11-result.png) del
 2. **Confirm payment.** The API checks a signature over the exact request bytes, checks the amount and records each provider event once. The restaurant can then accept the order.
 3. **Find a rider.** Marking an order READY also writes a dispatch job in the same transaction. The worker reserves a slot for 30 seconds. When an offer expires, the worker prefers an untried rider.
 4. **Deliver.** Compatible orders from one restaurant can share a pickup. The rider sees the nearer delivery first. Each customer sees only their own tracking stream.
-5. **Explain delays.** A local Naive Bayes classifier selects read-only tools. The answer uses recorded order events, assignment state and recent GPS data. No external inference key is needed.
+5. **Explain delays.** A local Naive Bayes classifier with lightweight phrase normalization and conservative intent rules selects read-only tools. The answer uses recorded order events, assignment state and recent GPS data. No external inference key is needed.
 
 ## Run locally
 
@@ -44,7 +44,7 @@ npm ci
 npm run check
 ```
 
-The check runs TypeScript validation, Vitest and the production build. The current v0.8.5 regression suite contains 115 tests across 16 files, including explicit checks for the evaluator-facing OpenAPI contract. The earlier release review passed 113 tests. Database-backed tests use PGlite.
+The check runs TypeScript validation, Vitest and the production build. The current v0.8.5 regression suite contains 123 tests across 18 files, including explicit checks for the evaluator-facing OpenAPI contract, support paraphrases and a local credential-history scanner. The earlier release review passed 115 tests. Database-backed tests use PGlite.
 
 ### Start the full workflow
 
@@ -100,6 +100,8 @@ A ready service reports both storage checks as true. Open [local Swagger UI](htt
 | `npm run api:benchmark` | 300 orders and 100 riders via the API. [Read the quota and timing notes first](docs/api-benchmark.md) |
 | `npm run sim:benchmark` | 300 orders with 100 moving riders and a 120-second completion target |
 
+For local credential-history verification, use `npm run security:check` with your private environment values; see [security scope](docs/release-verification.md#5-security-and-operating-scope).
+
 Run one profile at a time. Large runs consume hosted quotas. Separate local and hosted storage to prevent workers from competing for the same jobs.
 
 ## Payment webhook behavior
@@ -133,7 +135,7 @@ Evaluation mode allows public creation of synthetic actors. Use isolated data. D
 
 [Order support](docs/support.md) · [Batching and limits](docs/bonus.md) · [Security and recovery checks](docs/phase11.md)
 
-## Test identities
+## Test access / logins
 
 Open [Swagger UI](https://tomato-live-2wor.onrender.com/docs/) and use **Try it out** on `POST /api/eval/actors` when evaluation mode is enabled. Use synthetic data only. This creates persistent test records.
 
@@ -141,7 +143,28 @@ Open [Swagger UI](https://tomato-live-2wor.onrender.com/docs/) and use **Try it 
 {"customers":1,"restaurants":1,"riders":1,"rider_capacity":2,"near":{"lat":20.2961,"lng":85.8245}}
 ```
 
-Each array in the response contains an actor ID and a 24-hour token. In Swagger's **Authorize** dialog, paste the token alone for the role you want to test. Use `GET /api/auth/me` to check the selected identity. Switch identities for customer order creation, restaurant status updates and rider operations. For direct HTTP calls use `Authorization: Bearer <token>`. There are no shared passwords. Keep tokens private. See the [delivery walkthrough](docs/api.md) for payment and tracking.
+Alternatively, generate one synthetic identity per evaluation role from Windows Command Prompt:
+
+```cmd
+curl.exe -sS --max-time 90 -X POST "https://tomato-live-2wor.onrender.com/api/eval/actors" -H "Content-Type: application/json" -d "{\"customers\":1,\"restaurants\":1,\"riders\":1,\"rider_capacity\":2,\"near\":{\"lat\":20.2961,\"lng\":85.8245}}"
+```
+
+This creates real synthetic test records and returns credentials; do not include the response in public screenshots. Each array in the response contains an actor ID and a 24-hour token. In Swagger's **Authorize** dialog, paste the token alone for the role you want to test. Use `GET /api/auth/me` to check the selected identity. Switch identities for customer order creation, restaurant status updates and rider operations. For direct HTTP calls use `Authorization: Bearer <token>`. There are no shared passwords. Keep tokens private. See the [delivery walkthrough](docs/api.md) for payment and tracking.
+
+| Identity | What to test |
+|---|---|
+| Customer | Create and read own orders, tracking and support |
+| Restaurant | Update orders belonging to that restaurant |
+| Rider | Submit own GPS updates, view and accept own offers |
+| Admin (local operator only) | Inspect aggregate dispatch state and authorized order reads |
+
+Check the active identity from CMD by replacing only the placeholder with the selected token:
+
+```cmd
+curl.exe -sS -H "Authorization: Bearer YOUR_TOKEN" "https://tomato-live-2wor.onrender.com/api/auth/me"
+```
+
+The public actor endpoint deliberately does not issue admin tokens. For admin verification, use an isolated local database and the setup above, run the server on port 3000 and run `npm run admin:check` from a second terminal. This operator-only check issues a short-lived admin JWT in memory, exercises `GET /api/admin/dispatch` and removes the temporary actor. No public admin login or signing key is provided. The mandatory evaluator roles can all be created through the public actor endpoint.
 
 ## Feature status
 
@@ -155,7 +178,7 @@ These are implementation, local verification and hosted evaluation results throu
 | M4 | Asynchronous dispatch, reservation and expiry | [Dispatch tests](tests/dispatch.test.ts) |
 | M5 | Customer SSE tracking and dynamic ETA | [Tracking run](docs/evidence/tracking.png) |
 | M6 | Signed mock payment events and replay rejection | [Payment checks](scripts/orders.mjs) |
-| M7 | Local intent classifier and read-only order support | [Support run](docs/evidence/support.png) |
+| M7 | Local intent classifier and read-only order support | [Support run](docs/evidence/support.png), [paraphrase regression](tests/intent-paraphrases.test.ts) |
 | G1 | Competing orders, capacity checks and timeout recovery | [Dispatch run](docs/evidence/dispatch.png) |
 | G2 | Moving riders and concurrent order simulation | [Hosted 300-order API run](docs/evidence/hosted-benchmark-v085.json) |
 | B1 | Shared pickup and nearest drop first | [Route tests](tests/bonus.test.ts) |
@@ -168,7 +191,7 @@ These are implementation, local verification and hosted evaluation results throu
 |---|---|---|
 | 21 Dec 2026 | ChatGPT | Requirement analysis, technical research, architecture evaluation and initial documentation assistance |
 | 22 Dec 2026 | ChatGPT and Codex | Generated and revised backend code, tests, simulator scripts and documentation. Assisted with debugging, performance tuning, isolated test runs, benchmark interpretation and review of deployment evidence. |
-| 23 Dec 2026 | Codex | Built the API-only client, grouped concurrent rider reads, added isolation and failure tests, measured runs with isolated storage, added GPS connection isolation and timing diagnostics, prepared controlled hosted profiles, reviewed successful and failed hosted runs and Render metrics, and updated benchmark documentation. Added explicit evaluator API contract regression checks and release verification instructions. |
+| 23 Dec 2026 | Codex | Built the API-only client, grouped concurrent rider reads, added isolation and failure tests, measured runs with isolated storage, added GPS connection isolation and timing diagnostics, prepared controlled hosted profiles, reviewed successful and failed hosted runs and Render metrics, and updated benchmark documentation. Added explicit evaluator API contract regression checks and release verification instructions, improved local support intent recognition, added paraphrase and integration regression tests, clarified evaluator and admin access, and added a local known-value Git history audit with synthetic fixtures. |
 
 The v0.8.2 review also used Codex for admin access, webhook documentation, ETA rounding, replay controls and regression tests.
 

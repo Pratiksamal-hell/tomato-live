@@ -29,7 +29,8 @@
     "api:benchmark": "node --env-file-if-exists=.env scripts/api-run.mjs benchmark",
     "sim:check": "node --env-file=.env scripts/simulate.mjs smoke",
     "sim:benchmark": "node --env-file=.env scripts/simulate.mjs benchmark",
-    "bonus:check": "node --env-file=.env scripts/bonus.mjs"
+    "bonus:check": "node --env-file=.env scripts/bonus.mjs",
+    "security:check": "node --env-file-if-exists=.env scripts/secret-audit.mjs"
   },
   "dependencies": {
     "@fastify/swagger": "9.10.0",
