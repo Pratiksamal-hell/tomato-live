@@ -4,17 +4,26 @@ A food delivery backend that takes an order from a signed payment event to a liv
 
 [Live API explorer](https://tomato-live-2wor.onrender.com/docs/) · [Readiness](https://tomato-live-2wor.onrender.com/ready) · [API guide](docs/api.md) · [Architecture](ARCHITECTURE.md) · [Benchmark evidence](docs/evidence/README.md)
 
-## What the simulator measured
+## Hosted API benchmark
 
-**300 orders delivered in 105.235 seconds** with 100 simulated riders. The v0.8.1 run recorded 300 assignments, zero duplicate orders and zero riders over capacity. All 300 orders reached READY by 101.536 seconds.
+**300/300 simulated orders delivered and independently confirmed by customers with 100 riders in 103.436 seconds**, measured from the start of the scheduled order workload on the hosted v0.8.5 evaluation deployment on 23 December 2026.
 
-| Time from READY to first offer | Median | 95th percentile | Maximum |
-|---|---:|---:|---:|
-| [Local benchmark](docs/evidence/phase11-result.png) | 849 ms | 1,457 ms | 1,885 ms |
+| Metric | Observed result |
+|---|---:|
+| Total elapsed time including setup and draining | 109.746 s |
+| API calls | 7,608 |
+| GPS updates | 2,200 across 22 rounds |
+| Slowest GPS round | 3.413 s (5 s budget) |
+| GPS request p95 | 1.922 s |
+| First observed offer p95 | 4.650 s |
+| Duplicate order detections / observed rider capacity violations | 0 / 0 |
+| Idempotency, payment replay, accept race, support and tracking checks | Passed |
 
-The simulator schedules orders over 100 seconds, updates rider positions and simulates travel. It reads PostgreSQL to discover offers and uses the API to verify and accept them. This measures one local run with configured storage. Hosted latency and official evaluation results may differ. [Workload and limitations](docs/simulator.md)
+[Hosted benchmark JSON](docs/evidence/hosted-benchmark-v085.json) · [Methodology and limitations](docs/api-benchmark.md) · [Complete evidence](docs/evidence/README.md)
 
-The [API-only benchmark](docs/api-benchmark.md) discovers offers through rider polling and independently confirms delivery through each customer’s order endpoint. Its timings include polling delay.
+This run uses HTTP and SSE only against Render Free with Neon PostgreSQL and Upstash Redis in Singapore. It schedules three synthetic orders per second over 100 seconds, with one GPS update per rider every five seconds. Customer tracking is sampled for one order and travel is simulated. One earlier 200-order run exceeded the GPS deadline before the unchanged retry passed. A surrounding Render sample reached the CPU limit. These measurements demonstrate the completed test workload. Sustained capacity, all-customer SSE concurrency and official evaluation remain unverified.
+
+The earlier [local SQL-assisted simulator](docs/evidence/phase11-result.png) delivered 300 orders in 105.235 seconds. Its first-offer measurement interval differs from the API-only client’s observed offer latency.
 
 ## Follow an order
 
@@ -134,7 +143,7 @@ Each array in the response contains an actor ID and a 24-hour token. In Swagger'
 
 ## Feature status
 
-These are implementation and local verification results through v0.8.5. Official evaluation is pending.
+These are implementation, local verification and hosted evaluation results through v0.8.5. Official evaluation is pending.
 
 | ID | Implemented behavior | Verification |
 |---|---|---|
@@ -146,7 +155,7 @@ These are implementation and local verification results through v0.8.5. Official
 | M6 | Signed mock payment events and replay rejection | [Payment checks](scripts/orders.mjs) |
 | M7 | Local intent classifier and read-only order support | [Support run](docs/evidence/support.png) |
 | G1 | Competing orders, capacity checks and timeout recovery | [Dispatch run](docs/evidence/dispatch.png) |
-| G2 | Moving riders and concurrent order simulation | [300-order run](docs/evidence/phase11-result.png) |
+| G2 | Moving riders and concurrent order simulation | [Hosted 300-order API run](docs/evidence/hosted-benchmark-v085.json) |
 | B1 | Shared pickup and nearest drop first | [Route tests](tests/bonus.test.ts) |
 | B2 | Expanded search under local demand | [Surge check](docs/evidence/bonus.png) |
 | B3 | Per-actor and per-route request budgets | [Rate-limit check](docs/evidence/bonus.png) |
@@ -157,7 +166,7 @@ These are implementation and local verification results through v0.8.5. Official
 |---|---|---|
 | 21 Dec 2026 | ChatGPT | Requirement analysis, technical research, architecture evaluation and initial documentation assistance |
 | 22 Dec 2026 | ChatGPT and Codex | Generated and revised backend code, tests, simulator scripts and documentation. Assisted with debugging, performance tuning, isolated test runs, benchmark interpretation and review of deployment evidence. |
-| 23 Dec 2026 | Codex | Built the API-only client, grouped concurrent rider reads, added isolation and failure tests, measured runs with isolated storage, added GPS connection isolation and timing diagnostics, and tested the GPS batching and scheduling changes. |
+| 23 Dec 2026 | Codex | Built the API-only client, grouped concurrent rider reads, added isolation and failure tests, measured runs with isolated storage, added GPS connection isolation and timing diagnostics, prepared controlled hosted profiles, reviewed successful and failed hosted runs and Render metrics, and updated benchmark documentation. |
 
 The v0.8.2 review also used Codex for admin access, webhook documentation, ETA rounding, replay controls and regression tests.
 

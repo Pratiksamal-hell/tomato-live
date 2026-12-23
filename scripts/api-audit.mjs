@@ -12,7 +12,7 @@ export function plan(args){
   const [name,mode]=args;
   if(!Object.hasOwn(profiles,name)||args.length>2||(mode!==undefined&&mode!=="--render"))
     throw Error("Use gps, smoke, intermediate, medium, large, demo or benchmark with optional --render");
-  if(mode && !["gps","smoke","intermediate","medium","large"].includes(name))throw Error("Hosted runs are limited to gps, smoke, intermediate, medium and large");
+  if(mode && !["gps","smoke","intermediate","medium","large","benchmark"].includes(name))throw Error("Hosted runs are limited to gps, smoke, intermediate, medium, large and benchmark");
   return {...profiles[name],name,base:mode?"https://tomato-live-2wor.onrender.com":"http://127.0.0.1:3000"};
 }
 export function stats(ms){
@@ -70,7 +70,7 @@ export function passed(r){
     r.gpsRounds?.length===3 && r.gpsRounds.every(x=>Number.isFinite(x.durationMs)&&x.durationMs>=0) &&
     r.pings===300 && r.created===0 && r.requestCount===303 &&
     r.gpsTiming?.measured===300 && r.gpsTiming.missing===0 && !Object.keys(r.errors).length;
-  if(r.profile==="large" && !(r.orders===200 && r.riders===75 &&
+  if(["large","benchmark"].includes(r.profile) && !(r.orders===profiles[r.profile].orders && r.riders===profiles[r.profile].riders &&
     Array.isArray(r.gpsRounds) && r.gpsRounds.length===r.rounds && r.gpsRounds.every(x=>Number.isFinite(x.durationMs)&&x.durationMs>=0) &&
     Number.isSafeInteger(r.pings) && r.gpsTiming?.measured===r.pings && r.gpsTiming?.missing===0))return false;
   return r.created===r.orders && r.ready===r.orders && r.assignments===r.orders &&
@@ -79,6 +79,11 @@ export function passed(r){
     r.pings===r.rounds*r.riders && !r.duplicateOrders && !r.overCapacityRiders &&
     ["idempotency","paymentReplay","acceptRace","support","tracking"].every(k=>r.checks[k]===true) &&
     !Object.keys(r.errors).length;
+}
+
+// Client-side stages are paired within one HTTP response attempt that received headers.
+export function responseBreakdown(pairs){
+  return {count:pairs.length,headersMs:stats(pairs.map(p=>p.headersMs)),bodyMs:stats(pairs.map(p=>p.bodyMs))};
 }
 
 // Use paired measurements. Subtracting the percentiles of different requests is invalid.

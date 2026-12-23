@@ -1,0 +1,430 @@
+{
+  "profile": "benchmark",
+  "target": "https://tomato-live-2wor.onrender.com",
+  "orders": 300,
+  "riders": 100,
+  "checks": {
+    "idempotency": true,
+    "paymentReplay": true,
+    "acceptRace": true,
+    "support": true,
+    "tracking": true
+  },
+  "errors": {},
+  "runStartUtc": "2026-12-23T10:54:21.082Z",
+  "gpsStartUtc": "2026-12-23T10:54:23.177Z",
+  "maxConcurrentGps": 50,
+  "workloadStartUtc": "2026-12-23T10:54:24.713Z",
+  "setupMs": 3631,
+  "finishedUtc": "2026-12-23T10:56:10.826Z",
+  "created": 300,
+  "ready": 300,
+  "assignments": 300,
+  "delivered": 300,
+  "confirmed": 300,
+  "lastConfirmedMs": 103436,
+  "pings": 2200,
+  "rounds": 22,
+  "gpsRounds": [
+    {
+      "round": 1,
+      "slowestMs": 1325,
+      "authMs": 94.2,
+      "locationMs": 3.5,
+      "startUtc": "2026-12-23T10:54:23.177Z",
+      "headersMs": 1324,
+      "bodyMs": 0,
+      "durationMs": 1536
+    },
+    {
+      "round": 2,
+      "slowestMs": 1635,
+      "authMs": 93.8,
+      "locationMs": 3.6,
+      "startUtc": "2026-12-23T10:54:28.181Z",
+      "headersMs": 1634,
+      "bodyMs": 0,
+      "durationMs": 2226
+    },
+    {
+      "round": 3,
+      "slowestMs": 1511,
+      "authMs": 6.8,
+      "locationMs": 90.3,
+      "startUtc": "2026-12-23T10:54:33.178Z",
+      "headersMs": 1511,
+      "bodyMs": 0,
+      "durationMs": 2218
+    },
+    {
+      "round": 4,
+      "slowestMs": 1804,
+      "authMs": 97.2,
+      "locationMs": 3,
+      "startUtc": "2026-12-23T10:54:38.193Z",
+      "headersMs": 1803,
+      "bodyMs": 0,
+      "durationMs": 2714
+    },
+    {
+      "round": 5,
+      "slowestMs": 1228,
+      "authMs": 94.3,
+      "locationMs": 4.9,
+      "startUtc": "2026-12-23T10:54:43.187Z",
+      "headersMs": 1227,
+      "bodyMs": 0,
+      "durationMs": 1706
+    },
+    {
+      "round": 6,
+      "slowestMs": 1614,
+      "authMs": 8.9,
+      "locationMs": 2.6,
+      "startUtc": "2026-12-23T10:54:48.184Z",
+      "headersMs": 1613,
+      "bodyMs": 0,
+      "durationMs": 2223
+    },
+    {
+      "round": 7,
+      "slowestMs": 1313,
+      "authMs": 101,
+      "locationMs": 5.6,
+      "startUtc": "2026-12-23T10:54:53.184Z",
+      "headersMs": 1312,
+      "bodyMs": 0,
+      "durationMs": 1911
+    },
+    {
+      "round": 8,
+      "slowestMs": 2406,
+      "authMs": 108.5,
+      "locationMs": 189,
+      "startUtc": "2026-12-23T10:54:58.183Z",
+      "headersMs": 2406,
+      "bodyMs": 0,
+      "durationMs": 3413
+    },
+    {
+      "round": 9,
+      "slowestMs": 921,
+      "authMs": 97.5,
+      "locationMs": 3.6,
+      "startUtc": "2026-12-23T10:55:03.177Z",
+      "headersMs": 920,
+      "bodyMs": 0,
+      "durationMs": 1712
+    },
+    {
+      "round": 10,
+      "slowestMs": 2412,
+      "authMs": 94.5,
+      "locationMs": 3.5,
+      "startUtc": "2026-12-23T10:55:08.182Z",
+      "headersMs": 2411,
+      "bodyMs": 0,
+      "durationMs": 3316
+    },
+    {
+      "round": 11,
+      "slowestMs": 1293,
+      "authMs": 96.8,
+      "locationMs": 3.7,
+      "startUtc": "2026-12-23T10:55:13.188Z",
+      "headersMs": 1293,
+      "bodyMs": 0,
+      "durationMs": 1814
+    },
+    {
+      "round": 12,
+      "slowestMs": 1302,
+      "authMs": 492.1,
+      "locationMs": 5.7,
+      "startUtc": "2026-12-23T10:55:18.183Z",
+      "headersMs": 1301,
+      "bodyMs": 0,
+      "durationMs": 2009
+    },
+    {
+      "round": 13,
+      "slowestMs": 1914,
+      "authMs": 98.6,
+      "locationMs": 8.1,
+      "startUtc": "2026-12-23T10:55:23.182Z",
+      "headersMs": 1913,
+      "bodyMs": 1,
+      "durationMs": 2333
+    },
+    {
+      "round": 14,
+      "slowestMs": 1198,
+      "authMs": 100,
+      "locationMs": 6.1,
+      "startUtc": "2026-12-23T10:55:28.182Z",
+      "headersMs": 1198,
+      "bodyMs": 0,
+      "durationMs": 1813
+    },
+    {
+      "round": 15,
+      "slowestMs": 1099,
+      "authMs": 98,
+      "locationMs": 298.7,
+      "startUtc": "2026-12-23T10:55:33.183Z",
+      "headersMs": 1098,
+      "bodyMs": 0,
+      "durationMs": 1817
+    },
+    {
+      "round": 16,
+      "slowestMs": 2412,
+      "authMs": 92.5,
+      "locationMs": 4.3,
+      "startUtc": "2026-12-23T10:55:38.186Z",
+      "headersMs": 2411,
+      "bodyMs": 0,
+      "durationMs": 3105
+    },
+    {
+      "round": 17,
+      "slowestMs": 1194,
+      "authMs": 99.3,
+      "locationMs": 89.6,
+      "startUtc": "2026-12-23T10:55:43.178Z",
+      "headersMs": 1193,
+      "bodyMs": 0,
+      "durationMs": 1716
+    },
+    {
+      "round": 18,
+      "slowestMs": 2613,
+      "authMs": 199.4,
+      "locationMs": 2199,
+      "startUtc": "2026-12-23T10:55:48.178Z",
+      "headersMs": 2612,
+      "bodyMs": 0,
+      "durationMs": 3215
+    },
+    {
+      "round": 19,
+      "slowestMs": 1027,
+      "authMs": 92.7,
+      "locationMs": 7.2,
+      "startUtc": "2026-12-23T10:55:53.185Z",
+      "headersMs": 1027,
+      "bodyMs": 0,
+      "durationMs": 1513
+    },
+    {
+      "round": 20,
+      "slowestMs": 1808,
+      "authMs": 95.2,
+      "locationMs": 4.3,
+      "startUtc": "2026-12-23T10:55:58.186Z",
+      "headersMs": 1807,
+      "bodyMs": 0,
+      "durationMs": 2315
+    },
+    {
+      "round": 21,
+      "slowestMs": 612,
+      "authMs": 95.3,
+      "locationMs": 2.9,
+      "startUtc": "2026-12-23T10:56:03.181Z",
+      "headersMs": 611,
+      "bodyMs": 0,
+      "durationMs": 1114
+    },
+    {
+      "round": 22,
+      "slowestMs": 2129,
+      "authMs": 97.5,
+      "locationMs": 4.7,
+      "startUtc": "2026-12-23T10:56:08.182Z",
+      "headersMs": 2128,
+      "bodyMs": 0,
+      "durationMs": 2642
+    }
+  ],
+  "duplicateOrders": 0,
+  "overCapacityRiders": 0,
+  "firstObservedOfferMs": {
+    "count": 300,
+    "p50": 1549,
+    "p95": 4650,
+    "p99": 5528,
+    "max": 5754
+  },
+  "gpsTiming": {
+    "measured": 2200,
+    "missing": 0,
+    "authMs": {
+      "count": 2200,
+      "p50": 92,
+      "p95": 303,
+      "p99": 905,
+      "max": 1396
+    },
+    "locationMs": {
+      "count": 2200,
+      "p50": 88,
+      "p95": 1406,
+      "p99": 1901,
+      "max": 2300
+    },
+    "outsideHandlerMs": {
+      "count": 2200,
+      "p50": 507,
+      "p95": 1411,
+      "p99": 2026,
+      "max": 2315
+    }
+  },
+  "httpTiming": {
+    "gps": {
+      "count": 2200,
+      "headersMs": {
+        "count": 2200,
+        "p50": 809,
+        "p95": 1922,
+        "p99": 2315,
+        "max": 2612
+      },
+      "bodyMs": {
+        "count": 2200,
+        "p50": 0,
+        "p95": 1,
+        "p99": 1,
+        "max": 2
+      }
+    },
+    "offers": {
+      "count": 3000,
+      "headersMs": {
+        "count": 3000,
+        "p50": 141,
+        "p95": 908,
+        "p99": 2009,
+        "max": 2513
+      },
+      "bodyMs": {
+        "count": 3000,
+        "p50": 0,
+        "p95": 1,
+        "p99": 1,
+        "max": 7
+      }
+    }
+  },
+  "totalWallMs": 109746,
+  "requestCount": 7608,
+  "requestMs": {
+    "health": {
+      "count": 1,
+      "p50": 597,
+      "p95": 597,
+      "p99": 597,
+      "max": 597
+    },
+    "ready": {
+      "count": 1,
+      "p50": 1281,
+      "p95": 1281,
+      "p99": 1281,
+      "max": 1281
+    },
+    "actors": {
+      "count": 1,
+      "p50": 216,
+      "p95": 216,
+      "p99": 216,
+      "max": 216
+    },
+    "gps": {
+      "count": 2200,
+      "p50": 809,
+      "p95": 1922,
+      "p99": 2316,
+      "max": 2613
+    },
+    "create": {
+      "count": 301,
+      "p50": 198,
+      "p95": 1719,
+      "p99": 2399,
+      "max": 2499
+    },
+    "payment": {
+      "count": 301,
+      "p50": 178,
+      "p95": 893,
+      "p99": 1401,
+      "max": 2393
+    },
+    "ACCEPTED": {
+      "count": 300,
+      "p50": 157,
+      "p95": 708,
+      "p99": 1783,
+      "max": 2483
+    },
+    "READY": {
+      "count": 300,
+      "p50": 142,
+      "p95": 485,
+      "p99": 798,
+      "max": 1503
+    },
+    "offers": {
+      "count": 3000,
+      "p50": 142,
+      "p95": 909,
+      "p99": 2009,
+      "max": 2513
+    },
+    "accept": {
+      "count": 301,
+      "p50": 147,
+      "p95": 891,
+      "p99": 1317,
+      "max": 2200
+    },
+    "PICKED_UP": {
+      "count": 300,
+      "p50": 143,
+      "p95": 597,
+      "p99": 1096,
+      "max": 2388
+    },
+    "SSEheaders": {
+      "count": 1,
+      "p50": 484,
+      "p95": 484,
+      "p99": 484,
+      "max": 484
+    },
+    "DELIVERED": {
+      "count": 300,
+      "p50": 179,
+      "p95": 1890,
+      "p99": 2510,
+      "max": 2684
+    },
+    "confirm": {
+      "count": 300,
+      "p50": 166,
+      "p95": 997,
+      "p99": 1792,
+      "max": 2502
+    },
+    "support": {
+      "count": 1,
+      "p50": 404,
+      "p95": 404,
+      "p99": 404,
+      "max": 404
+    }
+  },
+  "pass": true
+}

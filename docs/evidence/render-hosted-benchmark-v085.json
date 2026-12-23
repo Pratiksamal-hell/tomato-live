@@ -1,0 +1,269 @@
+{
+  "source": "Render performance metrics, read-only query on 2026-12-23",
+  "service": "tomato-live",
+  "plan": "Free",
+  "region": "Singapore",
+  "benchmarkRunStartUtc": "2026-12-23T10:54:21.082Z",
+  "benchmarkFinishedUtc": "2026-12-23T10:56:10.826Z",
+  "queryTimeRange": {
+    "start": "2026-12-23T10:53:00Z",
+    "end": "2026-12-23T11:01:00Z"
+  },
+  "resolutionSeconds": 30,
+  "cpuUsageAggregationMethod": "MAX",
+  "notes": [
+    "The metric samples increase after the client-reported run interval. Exact attribution is uncertain.",
+    "CPU usage reaches the service's 0.15 CPU limit in the surrounding window. Sampled maxima cannot establish sustained utilization or rule out shorter peaks.",
+    "Render returned empty HTTP latency and request count series, and no application error or warning logs for the queried interval. Use the API client report for measured request counts and latency."
+  ],
+  "metrics": [
+    {
+      "type": "cpu_usage",
+      "series": [
+        {
+          "unit": "cpu",
+          "values": [
+            {
+              "timestamp": "2026-12-23T10:53:00Z",
+              "value": 0.00022273333
+            },
+            {
+              "timestamp": "2026-12-23T10:53:30Z",
+              "value": 0.0001667
+            },
+            {
+              "timestamp": "2026-12-23T10:54:00Z",
+              "value": 0.00021953334
+            },
+            {
+              "timestamp": "2026-12-23T10:54:30Z",
+              "value": 0.0004236
+            },
+            {
+              "timestamp": "2026-12-23T10:55:00Z",
+              "value": 0.0002671
+            },
+            {
+              "timestamp": "2026-12-23T10:55:30Z",
+              "value": 0.00022843333
+            },
+            {
+              "timestamp": "2026-12-23T10:56:00Z",
+              "value": 0.0002746
+            },
+            {
+              "timestamp": "2026-12-23T10:56:30Z",
+              "value": 0.105689965
+            },
+            {
+              "timestamp": "2026-12-23T10:57:00Z",
+              "value": 0.1338315
+            },
+            {
+              "timestamp": "2026-12-23T10:57:30Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:58:00Z",
+              "value": 0.0643645
+            },
+            {
+              "timestamp": "2026-12-23T10:58:30Z",
+              "value": 0.0004935333
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "cpu_limit",
+      "series": [
+        {
+          "unit": "cpu",
+          "values": [
+            {
+              "timestamp": "2026-12-23T10:53:00Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:53:30Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:54:00Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:54:30Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:55:00Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:55:30Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:56:00Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:56:30Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:57:00Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:57:30Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:58:00Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:58:30Z",
+              "value": 0.15
+            },
+            {
+              "timestamp": "2026-12-23T10:59:00Z",
+              "value": 0.15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "memory_usage",
+      "series": [
+        {
+          "unit": "bytes",
+          "values": [
+            {
+              "timestamp": "2026-12-23T10:53:00Z",
+              "value": 97595390
+            },
+            {
+              "timestamp": "2026-12-23T10:53:30Z",
+              "value": 98115580
+            },
+            {
+              "timestamp": "2026-12-23T10:54:00Z",
+              "value": 97595390
+            },
+            {
+              "timestamp": "2026-12-23T10:54:30Z",
+              "value": 97615870
+            },
+            {
+              "timestamp": "2026-12-23T10:55:00Z",
+              "value": 97615870
+            },
+            {
+              "timestamp": "2026-12-23T10:55:30Z",
+              "value": 97615870
+            },
+            {
+              "timestamp": "2026-12-23T10:56:00Z",
+              "value": 97615870
+            },
+            {
+              "timestamp": "2026-12-23T10:56:30Z",
+              "value": 105328640
+            },
+            {
+              "timestamp": "2026-12-23T10:57:00Z",
+              "value": 108048380
+            },
+            {
+              "timestamp": "2026-12-23T10:57:30Z",
+              "value": 110673920
+            },
+            {
+              "timestamp": "2026-12-23T10:58:00Z",
+              "value": 110190590
+            },
+            {
+              "timestamp": "2026-12-23T10:58:30Z",
+              "value": 110190590
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "memory_limit",
+      "series": [
+        {
+          "unit": "bytes",
+          "values": [
+            {
+              "timestamp": "2026-12-23T10:53:00Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:53:30Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:54:00Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:54:30Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:55:00Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:55:30Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:56:00Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:56:30Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:57:00Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:57:30Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:58:00Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:58:30Z",
+              "value": 536870900
+            },
+            {
+              "timestamp": "2026-12-23T10:59:00Z",
+              "value": 536870900
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "http_request_count",
+      "series": []
+    },
+    {
+      "type": "http_latency",
+      "series": []
+    }
+  ]
+}

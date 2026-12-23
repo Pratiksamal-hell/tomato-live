@@ -1,7 +1,7 @@
 import {randomUUID,createHmac} from "node:crypto";
 import {setTimeout as sleep} from "node:timers/promises";
 import {writeFile} from "node:fs/promises";
-import {plan,stats,events,Audit,passed,gpsBreakdown} from "./api-audit.mjs";
+import {plan,stats,events,Audit,passed,gpsBreakdown,responseBreakdown} from "./api-audit.mjs";
 
 const {base,name,orders,riders,window}=plan(process.argv.slice(2));
 console.log("Profile",name,"| Target",base,"| Orders",orders,"| Riders",riders);
@@ -12,14 +12,17 @@ const sessionStart=now();
 const samples=new Map(),jobs=new Map(),audit=new Audit(),inflight=new Set(),seen=new Set();
 const errors={},checks={},latencies=[];
 const gpsRounds=[],gpsPairs=[];
+const responsePairs={gps:[],offers:[]};
 const gpsConcurrency=50;
-function recordGps(headers,ms,round){
+function recordGps(headers,ms,round,stages){
 
   const timing=headers.get("server-timing")??"";
   const match=/^auth;dur=([0-9.]+), *location;dur=([0-9.]+)$/.exec(timing);
   gpsPairs.push({ms,authMs:match?Number(match[1]):null,locationMs:match?Number(match[2]):null});
   if(ms<round.slowestMs)return;
   round.slowestMs=ms;
+  round.headersMs=Math.round(stages.headersMs);
+  round.bodyMs=Math.round(stages.bodyMs);
   round.authMs=match?Number(match[1]):null;
   round.locationMs=match?Number(match[2]):null;
 }
@@ -42,8 +45,14 @@ async function call(label,path,who,body,expected=200,extra={},round=null){
   try{
     const res=await fetch(base+path,{headers,method:body===undefined?"GET":"POST",
       body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(label==="health"?60000:15000)});
+    const received=now();
     const data=await res.json().catch(()=>null);
-    if(round)recordGps(res.headers,Math.ceil(now()-start),round);
+    const finished=now();
+    if(Object.hasOwn(responsePairs,label)){
+      const stages={headersMs:received-start,bodyMs:finished-received};
+      responsePairs[label].push(stages);
+      if(round)recordGps(res.headers,Math.ceil(finished-start),round,stages);
+    }
     if(!(Array.isArray(expected)?expected:[expected]).includes(res.status))failure(label+"."+res.status);
     must(data!==null,label+".json");
     return {data,status:res.status};
@@ -248,11 +257,12 @@ async function main(){
 try{await main();}catch(e){error(reason(e));}
 const gpsTiming=gpsBreakdown(gpsPairs);
 report.finishedUtc=new Date().toISOString();
-if((name==="gps"||name==="large")&&gpsTiming.missing)error("gps.timingMissing");
+if(["gps","large","benchmark"].includes(name)&&gpsTiming.missing)error("gps.timingMissing");
 Object.assign(report,{created:jobs.size,ready,assignments:audit.accepted.size,delivered,confirmed,
   lastConfirmedMs:Math.ceil(lastConfirmedMs),pings,rounds,gpsRounds,duplicateOrders:audit.duplicates.size,
   overCapacityRiders:audit.over.size,firstObservedOfferMs:stats(latencies),
   gpsTiming,
+  httpTiming:Object.fromEntries(Object.entries(responsePairs).map(([label,pairs])=>[label,responseBreakdown(pairs)])),
   totalWallMs:Math.ceil(now()-sessionStart),
   requestCount:[...samples.values()].reduce((n,a)=>n+a.length,0),
   requestMs:Object.fromEntries([...samples].map(([k,v])=>[k,stats(v)]))});

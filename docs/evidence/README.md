@@ -1,6 +1,25 @@
 # Tomato Live · Test evidence
 
-22 December 2026 · Local Node.js API with configured PostgreSQL and Redis
+22–23 December 2026
+
+## Hosted API-only evaluation · v0.8.5
+
+On 23 December, the dedicated Render Free deployment handled 300/300 customer-confirmed synthetic orders and 100 simulated riders. The order workload completed in 103.436 s, and the full run took 109.746 s including setup and outstanding requests. All five sampled checks passed with zero errors, duplicate order detections or observed capacity violations.
+
+| Run | Orders confirmed | Riders | GPS updates | First observed offer p95 | Outcome |
+|---|---:|---:|---:|---:|---|
+| [Smoke](hosted-smoke-v085.json) | 12/12 | 6 | 12 | 1.268 s | Pass |
+| [Intermediate](hosted-intermediate-v085.json) | 50/50 | 25 | 175 | 3.387 s | Pass |
+| [Medium](hosted-medium-v085.json) | 100/100 | 50 | 600 | 3.701 s | Pass |
+| [GPS isolation](hosted-gps-v085.json) | 0/0 | 100 | 300 | n/a | Pass |
+| [Large, invalid signing value](hosted-large-auth-failed-v085.json) | 0/200 | 75 | 75 | n/a | Authentication failure |
+| [Large, GPS overrun](hosted-large-failed-v085.json) | 37/200 | 75 | 375 | 4.506 s | Fail |
+| [Large, unchanged retry](hosted-large-v085.json) | 200/200 | 75 | 1,650 | 5.283 s | Pass |
+| [Full benchmark](hosted-benchmark-v085.json) | 300/300 | 100 | 2,200 | 4.650 s | Pass |
+
+[Hosted bonus verification](hosted-bonus-v085.txt) covers shared pickup routing, surge dispatch and GPS rate limiting. [Render metrics](render-hosted-benchmark-v085.json) provide surrounding CPU and memory samples with timing limitations. The [benchmark guide](../api-benchmark.md) explains the workload, validation rules and latency definitions. Independent customer delivery confirmation and rider offer polling use HTTP. The single tracking check uses SSE. Official evaluation and sustained production capacity remain unverified.
+
+## Local simulator evidence (22 December 2026)
 
 ## Phase 11 · v0.8.1
 

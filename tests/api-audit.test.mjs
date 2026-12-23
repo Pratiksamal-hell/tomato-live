@@ -1,11 +1,11 @@
 import {it,expect} from "vitest";
-import {plan,Audit,stats,events,passed,gpsBreakdown} from "../scripts/api-audit.mjs";
+import {plan,Audit,stats,events,passed,gpsBreakdown,responseBreakdown} from "../scripts/api-audit.mjs";
 
-it("keeps all workloads local by default and rejects larger hosted profiles",()=>{
+it("keeps all workloads local by default and permits only fixed hosted profiles",()=>{
   expect(plan(["benchmark"])).toMatchObject({orders:300,riders:100,window:100000,base:"http://127.0.0.1:3000"});
   expect(plan(["demo"])).toMatchObject({orders:200,riders:100});
   expect(plan(["smoke","--render"]).orders).toBe(12);
-  for(const args of [["demo","--render"],["benchmark","--render"],["smoke","http://example.org"],["__proto__"],[]])
+  for(const args of [["demo","--render"],["smoke","http://example.org"],["__proto__"],[]])
     expect(()=>plan(args)).toThrow();
 });
 it("measures tail latency without inventing absent samples",()=>{
@@ -79,7 +79,7 @@ it("allows the fixed 50-order run only on localhost or the explicit project host
   const workload={orders:50,riders:25,window:25000};
   expect(plan(["intermediate"])).toMatchObject({...workload,base:"http://127.0.0.1:3000"});
   expect(plan(["intermediate","--render"])).toMatchObject({...workload,base:"https://tomato-live-2wor.onrender.com"});
-  for(const args of [["intermediate","https://example.org"],["intermediate","--render","extra"],["benchmark","--render"],["demo","--render"],["gps","--render","extra"],["gps","https://example.org"]])
+  for(const args of [["intermediate","https://example.org"],["intermediate","--render","extra"],["demo","--render"],["gps","--render","extra"],["gps","https://example.org"]])
     expect(()=>plan(args)).toThrow();
 });
 
@@ -105,11 +105,11 @@ it("requires complete timing evidence even if all GPS writes succeeded",()=>{
   expect(passed({...r,gpsRounds:[{},...r.gpsRounds.slice(1)]})).toBe(false);
 });
 
-it("permits only the fixed large profile and preserves the mixed workload success gates",()=>{
+it("permits the fixed large profile and preserves the mixed workload success gates",()=>{
   const local=plan(["large"]);
   expect(local).toEqual({name:"large",orders:200,riders:75,window:100000,base:"http://127.0.0.1:3000"});
   expect(plan(["large","--render"])).toEqual({...local,base:"https://tomato-live-2wor.onrender.com"});
-  for(const args of [["large","https://example.org"],["large","--render","extra"],["demo","--render"],["benchmark","--render"]])
+  for(const args of [["large","https://example.org"],["large","--render","extra"],["demo","--render"]])
     expect(()=>plan(args)).toThrow();
   const r={profile:"large",orders:200,riders:75,created:200,ready:200,assignments:200,delivered:200,confirmed:200,
     firstObservedOfferMs:{count:200},lastConfirmedMs:107000,rounds:22,pings:1650,duplicateOrders:0,overCapacityRiders:0,
@@ -119,4 +119,26 @@ it("permits only the fixed large profile and preserves the mixed workload succes
   for(const change of [{orders:201},{riders:74},{confirmed:199},{pings:1649},{gpsTiming:{measured:1649,missing:1}},
     {lastConfirmedMs:120001},{gpsRounds:[]},{gpsRounds:undefined},{gpsTiming:undefined},{pings:undefined},{duplicateOrders:1},{overCapacityRiders:1},{errors:{"gps.overrun":1}}])
     expect(passed({...r,...change})).toBe(false);
+});
+
+it("allows only the fixed full benchmark and keeps all delivery and timing gates",()=>{
+  const local=plan(["benchmark"]);
+  expect(local).toEqual({name:"benchmark",orders:300,riders:100,window:100000,base:"http://127.0.0.1:3000"});
+  expect(plan(["benchmark","--render"])).toEqual({...local,base:"https://tomato-live-2wor.onrender.com"});
+  for(const args of [["benchmark","https://example.org"],["benchmark","--render","extra"],["demo","--render"]])
+    expect(()=>plan(args)).toThrow();
+  const r={profile:"benchmark",orders:300,riders:100,created:300,ready:300,assignments:300,delivered:300,confirmed:300,
+    firstObservedOfferMs:{count:300},lastConfirmedMs:107000,rounds:22,pings:2200,duplicateOrders:0,overCapacityRiders:0,
+    gpsRounds:Array.from({length:22},()=>({durationMs:5000})),gpsTiming:{measured:2200,missing:0},
+    checks:{idempotency:true,paymentReplay:true,acceptRace:true,support:true,tracking:true},errors:{}};
+  expect(passed(r)).toBe(true);
+  for(const change of [{orders:299},{riders:99},{confirmed:299},{pings:2199},{gpsTiming:{measured:2199,missing:1}},
+    {lastConfirmedMs:120001},{gpsRounds:[]},{gpsRounds:undefined},{gpsTiming:undefined},{pings:undefined},
+    {gpsRounds:[{durationMs:5001},...r.gpsRounds.slice(1)]},{duplicateOrders:1},{overCapacityRiders:1},{errors:{"gps.overrun":1}}])
+    expect(passed({...r,...change})).toBe(false);
+});
+it("summarizes completed client header and body measurements independently",()=>{
+  expect(responseBreakdown([])).toEqual({count:0,headersMs:null,bodyMs:null});
+  expect(responseBreakdown([{headersMs:100,bodyMs:31},{headersMs:175,bodyMs:3}])).toEqual({
+    count:2,headersMs:{count:2,p50:100,p95:175,p99:175,max:175},bodyMs:{count:2,p50:3,p95:31,p99:31,max:31}});
 });
