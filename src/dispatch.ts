@@ -105,12 +105,47 @@ function stops(orders:Row[]){
   ]};
 }
 
+// Pool concurrent polls for a few milliseconds. Each caller receives only its own rows.
+// Swap out the pending list before querying so a later poll never joins a stale read.
+type OfferView={offer_id:string,order_id:string};
+export function offerReader(db:Database){
+  type Waiter={id:string,resolve:(result:{offers:OfferView[]})=>void,reject:(e:unknown)=>void};
+  let pending:Waiter[]=[];
+  async function flush(){
+    const batch=pending;
+    pending=[];
+    try{
+      const ids=[...new Set(batch.map(w=>w.id))];
+      const {rows}=await db.query(`SELECT d.rider_id,d.id AS offer_id,d.order_id
+        FROM dispatch_offers d JOIN users u ON u.id=d.rider_id
+        WHERE d.rider_id=ANY($1::uuid[]) AND d.status='PENDING'
+          AND d.expires_at>clock_timestamp() AND u.is_active AND u.is_evaluation AND u.role='RIDER'
+        ORDER BY d.expires_at,d.id`,[ids]);
+      const byRider=new Map<string,OfferView[]>();
+      for(const row of rows){
+        const key=String(row.rider_id);
+        const list=byRider.get(key)??[];
+        list.push({offer_id:String(row.offer_id),order_id:String(row.order_id)});
+        byRider.set(key,list);
+      }
+      for(const w of batch)w.resolve({offers:byRider.get(w.id)??[]});
+    }catch(error){
+      for(const w of batch)w.reject(error);
+    }
+  }
+  return (id:string)=>new Promise<{offers:OfferView[]}>((resolve,reject)=>{
+    pending.push({id,resolve,reject});
+    if(pending.length===1)setTimeout(flush,5);
+  });
+}
+
 export class Dispatcher {
   private timer:NodeJS.Timeout|undefined;
   private running:Promise<void>|undefined;
   private dirty=false;
   private enabled=false;
-  constructor(private db:Database,private tx:Transaction,readonly locations:Locations){}
+  readonly offers:ReturnType<typeof offerReader>;
+  constructor(private db:Database,private tx:Transaction,readonly locations:Locations){this.offers=offerReader(db);}
   start(){this.enabled=true;this.wake();}
   async stop(){this.enabled=false;clearTimeout(this.timer);await this.running;}
   wake(){
@@ -204,11 +239,6 @@ export class Dispatcher {
     }
     for(const row of remaining.values())routes.push(stops([row]));
     return {routes};
-  }
-  async offers(id:string){
-    const {rows}=await this.db.query(`SELECT id AS offer_id,order_id FROM dispatch_offers
-      WHERE rider_id=$1 AND status='PENDING' AND expires_at>clock_timestamp() ORDER BY expires_at`,[id]);
-    return {offers:rows};
   }
   async accept(id:string,offer:string){
     return this.tx(async db=>{

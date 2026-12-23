@@ -82,3 +82,6 @@ desktop.ini
 
 # Local delivery replay reports
 /delivery-*.json
+
+# Local API-only measurement reports
+/api-report-*.json

@@ -158,3 +158,19 @@ it("defers a failed GEO lookup and recovers with just one offer",async()=>{
   expect((await pg.query("SELECT rider_id FROM dispatch_offers WHERE order_id=$1",[id])).rows)
     .toEqual([{rider_id:a.id}]);
 });
+
+it("returns only the signed-in rider's live offers and rechecks deactivation",async()=>{
+  await pg.query("TRUNCATE orders CASCADE");
+  const id=await ready();
+  points=[{id:a.id,meters:10,seen:Date.now()}];
+  await dispatch.batch();
+  const poll=(u:User)=>app.inject({url:"/api/riders/"+u.id+"/offers",headers:{authorization:"Bearer "+u.token}});
+  const [own,other]=await Promise.all([poll(a),poll(b)]);
+  expect(own.json()).toEqual({offers:[{order_id:id,offer_id:expect.any(String)}]});
+  expect(other.json()).toEqual({offers:[]});
+  await pg.query("UPDATE users SET is_active=false WHERE id=$1",[a.id]);
+  try{
+    expect((await poll(a)).statusCode).toBe(401);
+    expect((await dispatch.offers(a.id)).offers).toEqual([]);
+  }finally{await pg.query("UPDATE users SET is_active=true WHERE id=$1",[a.id]);}
+});

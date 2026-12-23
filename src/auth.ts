@@ -7,7 +7,7 @@ type Role = "RIDER" | "RESTAURANT" | "CUSTOMER" | "ADMIN";
 export type Actor = {id:string, role:Role};
 type Batch = {riders:number, restaurants:number, customers:number, near:{lat:number,lng:number}, rider_capacity?:number};
 export type Database = {query(sql:string, params:unknown[]):Promise<{rows:Record<string,unknown>[]}>};
-export type AuthOptions = {db:Database|undefined, secret:string, enabled:boolean, transaction?: import("./orders.js").Transaction, dispatch?:import("./dispatch.js").Dispatcher, paymentSecret?:string};
+export type AuthOptions = {gpsDb?:Database|undefined, db:Database|undefined, secret:string, enabled:boolean, transaction?: import("./orders.js").Transaction, dispatch?:import("./dispatch.js").Dispatcher, paymentSecret?:string};
 const issuer = "tomato-live";
 const audience = "tomato-live-api";
 const bearer = [{bearerAuth:[]}];
@@ -44,13 +44,17 @@ const batchSchema={
     }}}
 };
 
-// Share only pending reads. Never cache an approval across GPS rounds.
-export function riderChecks(db:Database){
+// Share only pending reads. Never cache an approval across requests.
+export function riderChecks(db:Database, serial=false){
   type Waiter={id:string,resolve:(ok:boolean)=>void,reject:(error:unknown)=>void};
   let pending:Waiter[]=[];
+  // The GPS pool has one connection. Accumulate arrivals while it is busy
+  // instead of queueing many tiny queries behind the current one.
+  let busy=false;
   async function flush(){
-    const batch=pending;
-    pending=[];
+    if(serial)busy=true;
+    const batch=pending.splice(0,128);
+    if(!serial && pending.length)setTimeout(flush,5);
     try{
       const ids=[...new Set(batch.map(w=>w.id))];
       const result=await db.query(
@@ -59,11 +63,16 @@ export function riderChecks(db:Database){
       for(const w of batch)w.resolve(active.has(w.id));
     }catch(error){
       for(const w of batch)w.reject(error);
+    }finally{
+      if(serial){
+        busy=false;
+        if(pending.length)setTimeout(flush,0);
+      }
     }
   }
   return (id:string)=>new Promise<boolean>((resolve,reject)=>{
     pending.push({id,resolve,reject});
-    if(pending.length===1)setTimeout(flush,5);
+    if(!busy && pending.length===1)setTimeout(flush,serial?20:5);
   });
 }
 
@@ -72,6 +81,7 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
   const enabled=options?.enabled===true;
   const key=new TextEncoder().encode(options?.secret.trim() ?? "");
   if(enabled && (!db || key.length<32)) throw new Error("Evaluation configuration incomplete");
+  const checkGps=options?.gpsDb?riderChecks(options.gpsDb,true):undefined;
   const checkRider=db?riderChecks(db):undefined;
   const limits=new ActorLimits();
   let reset=0, remaining=0;
@@ -112,7 +122,7 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
     return result;
   });
 
-  async function authorize(req:FastifyRequest, reply:FastifyReply, roles:Role[],owner?:string,mode?:"ping") {
+  async function authorize(req:FastifyRequest, reply:FastifyReply, roles:Role[],owner?:string,mode?:"ping"|"offers") {
     reply.header("cache-control","no-store");
     const reject=()=>{failure(req,reply,401,"UNAUTHORIZED");return undefined;};
     const token=/^Bearer ([^ ]+)$/i.exec(req.headers.authorization??"")?.[1];
@@ -132,8 +142,9 @@ export function registerAuth(app: FastifyInstance, options?: AuthOptions) {
       reply.header("Retry-After",budget.retry);
       failure(req,reply,429,"RATE_LIMITED");return;
     }
-    if(mode==="ping" && actor.role==="RIDER" && owner===actor.id && checkRider){
-      try{return await checkRider(actor.id)?actor:reject();}
+    if((mode==="ping"||mode==="offers") && actor.role==="RIDER" && owner===actor.id && checkRider){
+      const check=mode==="ping" && checkGps ? checkGps : checkRider;
+      try{return await check(actor.id)?actor:reject();}
       catch{failure(req,reply,503,"AUTH_UNAVAILABLE");return;}
     }
     const result=await db.query("SELECT id FROM users WHERE id=$1 AND role=$2 AND is_active AND is_evaluation",[actor.id,actor.role]);

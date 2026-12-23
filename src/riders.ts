@@ -17,9 +17,13 @@ export function registerRiders(app:FastifyInstance,auth:ReturnType<typeof regist
         lat:{type:"number",minimum:-85.05112878,maximum:85.05112878},lng:{type:"number",minimum:-180,maximum:180}
       }},response:{200:{type:"object",properties:{ok:{type:"boolean"}}}}
   }},async(req,reply)=>{
+    const start=performance.now();
     const actor=await auth(req,reply,["RIDER"],req.params.id,"ping");if(!actor)return reply;
+    const authorized=performance.now();
     try{await service().locations.ping(actor.id,req.body.lat,req.body.lng);}
     catch{throw new OrderError(503,"LOCATION_UNAVAILABLE");}
+    const written=performance.now();
+    reply.header("Server-Timing",`auth;dur=${(authorized-start).toFixed(1)}, location;dur=${(written-authorized).toFixed(1)}`);
     return {ok:true};
   });
   app.get<{Params:{id:string}}>("/api/riders/:id/route",{schema:{
@@ -34,7 +38,7 @@ export function registerRiders(app:FastifyInstance,auth:ReturnType<typeof regist
       offers:{type:"array",items:{type:"object",properties:{offer_id:uuid,order_id:uuid}}}
     }}}
   }},async(req,reply)=>{
-    const actor=await auth(req,reply,["RIDER"],req.params.id);if(!actor)return reply;
+    const actor=await auth(req,reply,["RIDER"],req.params.id,"offers");if(!actor)return reply;
     return service().offers(actor.id);
   });
   app.post<{Params:{id:string,offerId:string}}>("/api/riders/:id/offers/:offerId/accept",{schema:{

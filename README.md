@@ -14,6 +14,8 @@ A food delivery backend that takes an order from a signed payment event to a liv
 
 The simulator schedules orders over 100 seconds, updates rider positions and simulates travel. It reads PostgreSQL to discover offers and uses the API to verify and accept them. This measures one local run with configured storage. Hosted latency and official evaluation results may differ. [Workload and limitations](docs/simulator.md)
 
+The [API-only benchmark](docs/api-benchmark.md) discovers offers through rider polling and independently confirms delivery through each customer’s order endpoint. Its timings include polling delay.
+
 ## Follow an order
 
 1. **Place once.** A customer supplies an idempotency key. Retrying the same request returns the original response. Changing the order under that key returns HTTP 409.
@@ -33,7 +35,7 @@ npm ci
 npm run check
 ```
 
-The check runs TypeScript validation, Vitest and the production build. The v0.8.2 review passed 89 tests across 13 files. Database-backed tests use PGlite.
+The check runs TypeScript validation, Vitest and the production build. The v0.8.5 review passed 106 tests across 16 files. Database-backed tests use PGlite.
 
 ### Start the full workflow
 
@@ -83,6 +85,10 @@ A ready service reports both storage checks as true. Open [local Swagger UI](htt
 | `npm run support:check` | Answers change with the order state |
 | `npm run bonus:check` | Shared pickup, wider search and HTTP 429 for excessive GPS requests |
 | `npm run simulate` | 200 orders with 100 moving riders |
+| `npm run api:gps` | Local preflight with 100 riders, 300 GPS updates and zero orders |
+| `npm run api:smoke` | HTTP and SSE checks with 12 orders and six riders |
+| `npm run api:demo` | 200 orders and 100 riders using the API only |
+| `npm run api:benchmark` | 300 orders and 100 riders via the API. [Read the quota and timing notes first](docs/api-benchmark.md) |
 | `npm run sim:benchmark` | 300 orders with 100 moving riders and a 120-second completion target |
 
 Run one profile at a time. Large runs consume hosted quotas. Separate local and hosted storage to prevent workers from competing for the same jobs.
@@ -128,7 +134,7 @@ Each array in the response contains an actor ID and a 24-hour token. In Swagger'
 
 ## Feature status
 
-These are implementation and local verification results through v0.8.2. Official evaluation is pending.
+These are implementation and local verification results through v0.8.5. Official evaluation is pending.
 
 | ID | Implemented behavior | Verification |
 |---|---|---|
@@ -151,6 +157,7 @@ These are implementation and local verification results through v0.8.2. Official
 |---|---|---|
 | 21 Dec 2026 | ChatGPT | Requirement analysis, technical research, architecture evaluation and initial documentation assistance |
 | 22 Dec 2026 | ChatGPT and Codex | Generated and revised backend code, tests, simulator scripts and documentation. Assisted with debugging, performance tuning, isolated test runs, benchmark interpretation and review of deployment evidence. |
+| 23 Dec 2026 | Codex | Built the API-only client, grouped concurrent rider reads, added isolation and failure tests, measured runs with isolated storage, added GPS connection isolation and timing diagnostics, and tested the GPS batching and scheduling changes. |
 
 The v0.8.2 review also used Codex for admin access, webhook documentation, ETA rounding, replay controls and regression tests.
 

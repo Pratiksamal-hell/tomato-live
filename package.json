@@ -1,6 +1,6 @@
 {
   "name": "tomato-live",
-  "version": "0.8.2",
+  "version": "0.8.5",
   "private": true,
   "type": "module",
   "engines": {
@@ -23,6 +23,10 @@
     "track:check": "node --env-file=.env scripts/track.mjs",
     "support:check": "node --env-file=.env scripts/support.mjs",
     "simulate": "node --env-file=.env scripts/simulate.mjs demo",
+    "api:gps": "node --env-file-if-exists=.env scripts/api-run.mjs gps",
+    "api:smoke": "node --env-file-if-exists=.env scripts/api-run.mjs smoke",
+    "api:demo": "node --env-file-if-exists=.env scripts/api-run.mjs demo",
+    "api:benchmark": "node --env-file-if-exists=.env scripts/api-run.mjs benchmark",
     "sim:check": "node --env-file=.env scripts/simulate.mjs smoke",
     "sim:benchmark": "node --env-file=.env scripts/simulate.mjs benchmark",
     "bonus:check": "node --env-file=.env scripts/bonus.mjs"

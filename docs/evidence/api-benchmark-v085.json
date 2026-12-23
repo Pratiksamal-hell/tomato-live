@@ -1,0 +1,298 @@
+{
+  "profile": "benchmark",
+  "target": "http://127.0.0.1:3000",
+  "orders": 300,
+  "riders": 100,
+  "checks": {
+    "idempotency": true,
+    "paymentReplay": true,
+    "acceptRace": true,
+    "support": true,
+    "tracking": true
+  },
+  "errors": {},
+  "setupMs": 2309,
+  "created": 300,
+  "ready": 300,
+  "assignments": 300,
+  "delivered": 300,
+  "confirmed": 300,
+  "lastConfirmedMs": 107096,
+  "pings": 2200,
+  "rounds": 22,
+  "gpsRounds": [
+    {
+      "round": 1,
+      "slowestMs": 1405,
+      "authMs": 635.1,
+      "locationMs": 747.8,
+      "durationMs": 1609
+    },
+    {
+      "round": 2,
+      "slowestMs": 348,
+      "authMs": 105.4,
+      "locationMs": 229.5,
+      "durationMs": 647
+    },
+    {
+      "round": 3,
+      "slowestMs": 801,
+      "authMs": 106.6,
+      "locationMs": 684.5,
+      "durationMs": 1006
+    },
+    {
+      "round": 4,
+      "slowestMs": 784,
+      "authMs": 105.8,
+      "locationMs": 667.8,
+      "durationMs": 1067
+    },
+    {
+      "round": 5,
+      "slowestMs": 821,
+      "authMs": 107.8,
+      "locationMs": 705.7,
+      "durationMs": 1032
+    },
+    {
+      "round": 6,
+      "slowestMs": 859,
+      "authMs": 113.1,
+      "locationMs": 738.3,
+      "durationMs": 1102
+    },
+    {
+      "round": 7,
+      "slowestMs": 704,
+      "authMs": 102.3,
+      "locationMs": 592,
+      "durationMs": 977
+    },
+    {
+      "round": 8,
+      "slowestMs": 773,
+      "authMs": 107.6,
+      "locationMs": 657.6,
+      "durationMs": 1050
+    },
+    {
+      "round": 9,
+      "slowestMs": 760,
+      "authMs": 106.2,
+      "locationMs": 645.5,
+      "durationMs": 979
+    },
+    {
+      "round": 10,
+      "slowestMs": 716,
+      "authMs": 103.9,
+      "locationMs": 603.2,
+      "durationMs": 915
+    },
+    {
+      "round": 11,
+      "slowestMs": 1015,
+      "authMs": 106.8,
+      "locationMs": 899.8,
+      "durationMs": 1179
+    },
+    {
+      "round": 12,
+      "slowestMs": 735,
+      "authMs": 102.9,
+      "locationMs": 622.2,
+      "durationMs": 973
+    },
+    {
+      "round": 13,
+      "slowestMs": 782,
+      "authMs": 106.9,
+      "locationMs": 665.8,
+      "durationMs": 994
+    },
+    {
+      "round": 14,
+      "slowestMs": 765,
+      "authMs": 107.6,
+      "locationMs": 648.8,
+      "durationMs": 1031
+    },
+    {
+      "round": 15,
+      "slowestMs": 743,
+      "authMs": 114.6,
+      "locationMs": 619.8,
+      "durationMs": 933
+    },
+    {
+      "round": 16,
+      "slowestMs": 1086,
+      "authMs": 109.5,
+      "locationMs": 968.1,
+      "durationMs": 1240
+    },
+    {
+      "round": 17,
+      "slowestMs": 576,
+      "authMs": 106.2,
+      "locationMs": 460.4,
+      "durationMs": 814
+    },
+    {
+      "round": 18,
+      "slowestMs": 784,
+      "authMs": 105.4,
+      "locationMs": 670.8,
+      "durationMs": 1015
+    },
+    {
+      "round": 19,
+      "slowestMs": 759,
+      "authMs": 111.7,
+      "locationMs": 638.8,
+      "durationMs": 992
+    },
+    {
+      "round": 20,
+      "slowestMs": 944,
+      "authMs": 108.9,
+      "locationMs": 826.5,
+      "durationMs": 1196
+    },
+    {
+      "round": 21,
+      "slowestMs": 630,
+      "authMs": 107.2,
+      "locationMs": 514.7,
+      "durationMs": 811
+    },
+    {
+      "round": 22,
+      "slowestMs": 726,
+      "authMs": 105.5,
+      "locationMs": 612,
+      "durationMs": 992
+    }
+  ],
+  "duplicateOrders": 0,
+  "overCapacityRiders": 0,
+  "firstObservedOfferMs": {
+    "count": 300,
+    "p50": 3133,
+    "p95": 4261,
+    "p99": 4616,
+    "max": 4795
+  },
+  "totalWallMs": 110502,
+  "requestCount": 8108,
+  "requestMs": {
+    "health": {
+      "count": 1,
+      "p50": 31,
+      "p95": 31,
+      "p99": 31,
+      "max": 31
+    },
+    "ready": {
+      "count": 1,
+      "p50": 577,
+      "p95": 577,
+      "p99": 577,
+      "max": 577
+    },
+    "actors": {
+      "count": 1,
+      "p50": 92,
+      "p95": 92,
+      "p99": 92,
+      "max": 92
+    },
+    "gps": {
+      "count": 2200,
+      "p50": 290,
+      "p95": 840,
+      "p99": 1253,
+      "max": 1405
+    },
+    "create": {
+      "count": 301,
+      "p50": 532,
+      "p95": 739,
+      "p99": 1019,
+      "max": 1083
+    },
+    "payment": {
+      "count": 301,
+      "p50": 300,
+      "p95": 364,
+      "p99": 450,
+      "max": 605
+    },
+    "ACCEPTED": {
+      "count": 300,
+      "p50": 375,
+      "p95": 480,
+      "p99": 620,
+      "max": 709
+    },
+    "READY": {
+      "count": 300,
+      "p50": 376,
+      "p95": 501,
+      "p99": 589,
+      "max": 743
+    },
+    "offers": {
+      "count": 3500,
+      "p50": 178,
+      "p95": 317,
+      "p99": 452,
+      "max": 616
+    },
+    "accept": {
+      "count": 301,
+      "p50": 510,
+      "p95": 728,
+      "p99": 832,
+      "max": 976
+    },
+    "PICKED_UP": {
+      "count": 300,
+      "p50": 476,
+      "p95": 594,
+      "p99": 671,
+      "max": 700
+    },
+    "SSEheaders": {
+      "count": 1,
+      "p50": 153,
+      "p95": 153,
+      "p99": 153,
+      "max": 153
+    },
+    "support": {
+      "count": 1,
+      "p50": 350,
+      "p95": 350,
+      "p99": 350,
+      "max": 350
+    },
+    "DELIVERED": {
+      "count": 300,
+      "p50": 454,
+      "p95": 608,
+      "p99": 725,
+      "max": 779
+    },
+    "confirm": {
+      "count": 300,
+      "p50": 391,
+      "p95": 544,
+      "p99": 734,
+      "max": 822
+    }
+  },
+  "pass": true
+}

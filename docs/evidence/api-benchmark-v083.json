@@ -1,0 +1,142 @@
+{
+  "profile": "benchmark",
+  "target": "http://127.0.0.1:3000",
+  "orders": 300,
+  "riders": 100,
+  "checks": {
+    "idempotency": true,
+    "paymentReplay": true,
+    "acceptRace": true,
+    "support": true,
+    "tracking": true
+  },
+  "errors": {},
+  "setupMs": 1922,
+  "created": 300,
+  "ready": 300,
+  "assignments": 300,
+  "delivered": 300,
+  "confirmed": 300,
+  "lastConfirmedMs": 108173,
+  "pings": 2200,
+  "rounds": 22,
+  "duplicateOrders": 0,
+  "overCapacityRiders": 0,
+  "firstObservedOfferMs": {
+    "count": 300,
+    "p50": 3335,
+    "p95": 4884,
+    "p99": 7363,
+    "max": 8578
+  },
+  "totalWallMs": 110529,
+  "requestCount": 7608,
+  "requestMs": {
+    "health": {
+      "count": 1,
+      "p50": 46,
+      "p95": 46,
+      "p99": 46,
+      "max": 46
+    },
+    "ready": {
+      "count": 1,
+      "p50": 88,
+      "p95": 88,
+      "p99": 88,
+      "max": 88
+    },
+    "actors": {
+      "count": 1,
+      "p50": 128,
+      "p95": 128,
+      "p99": 128,
+      "max": 128
+    },
+    "gps": {
+      "count": 2200,
+      "p50": 244,
+      "p95": 461,
+      "p99": 548,
+      "max": 584
+    },
+    "create": {
+      "count": 301,
+      "p50": 682,
+      "p95": 1115,
+      "p99": 1288,
+      "max": 1520
+    },
+    "payment": {
+      "count": 301,
+      "p50": 374,
+      "p95": 611,
+      "p99": 698,
+      "max": 861
+    },
+    "ACCEPTED": {
+      "count": 300,
+      "p50": 522,
+      "p95": 914,
+      "p99": 1026,
+      "max": 1152
+    },
+    "READY": {
+      "count": 300,
+      "p50": 523,
+      "p95": 903,
+      "p99": 1049,
+      "max": 1136
+    },
+    "offers": {
+      "count": 3000,
+      "p50": 258,
+      "p95": 617,
+      "p99": 745,
+      "max": 904
+    },
+    "accept": {
+      "count": 301,
+      "p50": 674,
+      "p95": 1092,
+      "p99": 1303,
+      "max": 1712
+    },
+    "PICKED_UP": {
+      "count": 300,
+      "p50": 628,
+      "p95": 958,
+      "p99": 1085,
+      "max": 1275
+    },
+    "SSEheaders": {
+      "count": 1,
+      "p50": 181,
+      "p95": 181,
+      "p99": 181,
+      "max": 181
+    },
+    "support": {
+      "count": 1,
+      "p50": 337,
+      "p95": 337,
+      "p99": 337,
+      "max": 337
+    },
+    "DELIVERED": {
+      "count": 300,
+      "p50": 589,
+      "p95": 992,
+      "p99": 1112,
+      "max": 1224
+    },
+    "confirm": {
+      "count": 300,
+      "p50": 524,
+      "p95": 859,
+      "p99": 1009,
+      "max": 1047
+    }
+  },
+  "pass": true
+}

@@ -1,0 +1,72 @@
+# Testing dispatch through the public API
+
+Can a rider discover an offer and a customer confirm delivery without the simulator reading any database tables? This client uses only HTTP and SSE. It does not import the server, query storage or inspect worker internals.
+
+## Run one profile at a time
+
+Follow the [setup instructions](../README.md) with Node 24, dedicated test storage, EVAL_ENABLED=true and the local mock payment secret in .env. Run `npm run check` and `npm start`. In a second terminal, start with the smoke check.
+
+| Command | Orders | Riders | Scheduled creation window |
+|---|---:|---:|---:|
+| `npm run api:gps` | 0 | 100 | Three GPS rounds only |
+| `npm run api:smoke` | 12 | 6 | 6 s |
+| `npm run api:demo` | 200 | 100 | 90 s |
+| `npm run api:benchmark` | 300 | 100 | 100 s |
+
+The default target is http://127.0.0.1:3000. A local API can still use hosted Neon and Upstash. Check quotas and isolate the data first. The recorded benchmark used 7,608 HTTP requests. Storage operations have different counts. A run writes synthetic users, payments and orders that remain in storage. On failure the client attempts to finish pickups or cancel outstanding orders. This is best effort.
+
+For the project owner's deployment only, `npm run api:smoke -- --render` targets https://tomato-live-2wor.onrender.com. Set RENDER_PAYMENT_WEBHOOK_SECRET privately in the client environment to the evaluation webhook signing value. It is separate from the local payment secret. Redirects are disabled. The client refuses larger hosted profiles to limit unintended traffic. The evaluation hooks and published test signing value belong only on synthetic test infrastructure.
+
+## Read the report
+
+The client saves api-report-*.json in the project root and exits nonzero on failure. Reports omit tokens, signatures, individual IDs and coordinates. Generated reports are ignored by Git.
+
+- Setup includes health, readiness, actor creation and the first position update for each rider. The 120-second workload starts after setup and ends at the last customer confirmation. totalWallMs includes setup and draining outstanding work.
+- Ten customers and two restaurants participate. Each rider has two slots. Positions change every five seconds. A previous round still running at the next tick produces gps.overrun and fails the run. Check GPS request timings and database contention before retrying.
+- Every order must be created, paid, accepted by the restaurant, made ready, assigned, picked up, delivered and confirmed with the expected rider. Travel is simulated with a short delay. The client retries the first creation, replays its signed payment expecting 409, and races two accepts for one offer expecting one 200 and one 409.
+- One order also exercises the owner's tracking stream, location, ETA rounding, pickup support answer and tool names. Delivery must clear rider data, set ETA to zero and close the stream. This samples one subscription. It does not test 300 simultaneous streams.
+- firstObservedOfferMs starts before the READY request and ends when the client sees the offer. The target poll interval is three seconds for 100 riders and 750 ms for smoke. Slower rounds can extend that interval. Compare this metric only with other polling runs. The earlier SQL-assisted simulator measures a different interval.
+- duplicateOrders flags multiple successful accepts or an order observed with different riders. The immediate-accept scenario also treats a replacement offer as an error. Use the [delivery replay](REPLAY.md) for intentional timeouts. overCapacityRiders tracks observed distinct orders from open offers and accepted work until delivery starts. Requests can cross in flight and polls can miss transient states. The [dispatch tests](../tests/dispatch.test.ts) separately exercise server-side constraints.
+
+## Isolated measurements
+
+Node 24, local API, PostgreSQL with 14 pool connections and Redis. A test harness added 40 ms each way to PostgreSQL traffic and 80 ms per Redis operation. The harness used local Redis instead of Upstash REST. These are development measurements, independent of Render and the official evaluator.
+
+The previous server failed the strict workload when one GPS round overlapped the next tick. The client stopped creating orders and confirmed 176 of 300. In v0.8.3, authorized rider polls share account checks and group offer reads over five milliseconds. Each response includes only that rider's unexpired pending offers. Later polls start fresh reads. Acceptance still uses the existing transaction.
+
+| Run | Confirmed | Last confirmation | Wall time | Observed offer p95 | Duplicate / over capacity |
+|---|---:|---:|---:|---:|---:|
+| Smoke | 12/12 | 11.543 s | 12.431 s | 1.927 s | 0 / 0 |
+| [Benchmark](evidence/api-benchmark-v083.json) | 300/300 | 108.173 s | 110.529 s | 4.884 s | 0 / 0 |
+| Repeat | 300/300 | 107.762 s | 111.115 s | 5.543 s | 0 / 0 |
+
+The linked JSON records the first passing benchmark. Two runs cannot establish a production latency guarantee. Neither run used the evaluator's traffic generator.
+
+## Diagnosing a missed GPS interval in v0.8.4
+
+The first v0.8.3 smoke run on the developer's machine confirmed 11 of 12 orders. One GPS request took 6,450 ms. A payment request also took 6,331 ms. The earlier report did not separate database time from other latency. The run remains a failure.
+
+The API now reserves one of its 14 PostgreSQL connections for batched rider account checks during location updates. The other 13 handle general traffic. This trades some general concurrency for isolation. JWT, ownership, rate limits and account checks remain mandatory. A database failure still rejects the ping. Each API instance has its own pools.
+
+In an isolated contention experiment, the test held all 13 general connections for six seconds and sent two concurrent location requests after warmup. Authorization through the busy pool produced a 6,169 ms response. The separate connection produced a 173 ms response. This demonstrates the effect of contention under a controlled condition. It cannot establish the cause of an earlier run.
+
+Run `npm run api:smoke` after rebuilding and restarting the API. Look for gpsRounds. Each row shows durationMs for the whole round and slowestMs for the slowest response received. For that response, the Server-Timing header provides two measurements.
+
+- authMs includes token and ownership checks, rate limiting, the short batching window, connection wait and the active rider query.
+- locationMs includes the location write through Redis. A long value warrants checking the Redis service and network path.
+- A large gap between slowestMs and those two stages can include client scheduling, transport and time outside the handler. Null stage values mean no usable timing header was received. Verify the running server version.
+- A large durationMs with smaller individual timings can indicate multiple waves of updates. Version 0.8.4 permitted 12 concurrent GPS submissions.
+
+A missed five-second interval still fails the run. The client stops polling and attempts cleanup, so an incomplete confirmation count alone does not establish a lost order. Preserve failures with their reports and avoid running overlapping workloads.
+
+## GPS preflight and scheduling in v0.8.5
+
+The developer's v0.8.4 benchmark stopped after 23 confirmations. The first 100 updates took 8.183 seconds, before the order workload began. The second round took 7.187 seconds. The slowest individual update was 1.044 seconds. At 12 simultaneous requests and a median near one second, the client could not sustain 20 updates per second.
+
+Run `npm run api:gps` locally before generating orders. This creates synthetic actors and sends real authenticated requests through the configured storage. It makes 303 HTTP calls on success. Do not run other scenarios concurrently. Wait at least 60 seconds after the last GPS update before another run so that synthetic riders go offline. For the GPS-only profile, checks is empty and order counts are zero by design. Require 300 successful pings, three rounds within five seconds each, no errors and pass true. An overrun in the initial round now fails before orders are scheduled.
+
+The simulator permits 50 concurrent location requests, still one per rider every five seconds. Round starts use the initial GPS start as their time reference. The workload timer for orders continues to begin after initial GPS setup. The five-second limit applies to setup and the final round too. The 120-second order deadline is unchanged. Compare this client version separately from earlier reports.
+
+On the server, the dedicated GPS connection collects requests for 20 ms. During a database read, incoming authorized identities wait for a fresh query in groups of up to 128. No account decision is cached. An outage rejects the affected group. The offer endpoint retains its separate reader.
+
+On failure the producer stops scheduling new order slots. Already scheduled sleeps, outstanding requests and best-effort cleanup can still add time to the report. Preserve unsuccessful reports for diagnosis.

@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 
-export function database(value: string) {
+export function database(value: string, max = 14) {
   const url = new URL(value);
   if (!["postgres:", "postgresql:"].includes(url.protocol) || !url.hostname.endsWith(".neon.tech")) {
     throw new Error("Expected a Neon PostgreSQL URL");
@@ -9,7 +9,7 @@ export function database(value: string) {
     host: url.hostname, port: 5432, user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password), database: decodeURIComponent(url.pathname.slice(1)),
     ssl: {rejectUnauthorized: true}, enableChannelBinding: true,
-    max: 14, idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000, query_timeout: 15000
+    max, idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000, query_timeout: 15000
   });
   pool.on("error", () => console.warn("Idle database connection closed"));
   return pool;
@@ -66,9 +66,11 @@ export async function redisCommand(endpoint: string, token: string, command: (st
 }
 
 export function storage(env: NodeJS.ProcessEnv) {
-  const db = env.DATABASE_URL ? database(env.DATABASE_URL) : undefined;
+  const db = env.DATABASE_URL ? database(env.DATABASE_URL, 13) : undefined;
+  // The first position update opens this connection. Order writes cannot occupy it.
+  const gpsDb = env.DATABASE_URL ? database(env.DATABASE_URL, 1) : undefined;
   return {
-    db,
+    db, gpsDb,
     async postgres() {
       if (!db) return false;
       const res = await db.query("SELECT 1 FROM schema_migrations WHERE name='001_core.sql'");
@@ -86,6 +88,6 @@ export function storage(env: NodeJS.ProcessEnv) {
         return false;
       }
     },
-    async close() { await db?.end(); }
+    async close() { await Promise.all([db?.end(), gpsDb?.end()]); }
   };
 }

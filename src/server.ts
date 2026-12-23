@@ -13,7 +13,7 @@ async function start() {
   const app = await buildApp(true, services, {
     ...(services.db ? {transaction:transactions(services.db),
       dispatch:new Dispatcher(services.db,transactions(services.db),locations)} : {}), paymentSecret:process.env.PAYMENT_WEBHOOK_SECRET ?? "",
-    db: services.db, secret: process.env.JWT_SECRET ?? "", enabled: process.env.EVAL_ENABLED === "true"
+    db: services.db, gpsDb: services.gpsDb, secret: process.env.JWT_SECRET ?? "", enabled: process.env.EVAL_ENABLED === "true"
   });
   await app.listen(config);
 
