@@ -2,7 +2,7 @@
 
 A food delivery backend that takes an order from a signed payment event to a live delivery update. When two orders compete for the last slot on a rider's route, PostgreSQL decides which reservation wins. Redis finds nearby riders, and a background worker handles offers and timeouts.
 
-[Live API explorer](https://tomato-live-2wor.onrender.com/docs/) · [Readiness](https://tomato-live-2wor.onrender.com/ready) · [API guide](docs/api.md) · [Architecture](ARCHITECTURE.md) · [Benchmark evidence](docs/evidence/README.md)
+[Live API explorer](https://tomato-live-2wor.onrender.com/docs/) · [Readiness](https://tomato-live-2wor.onrender.com/ready) · [API guide](docs/api.md) · [Architecture](ARCHITECTURE.md) · [Benchmark evidence](docs/evidence/README.md) · [Release verification](docs/release-verification.md)
 
 ## Hosted API benchmark
 
@@ -44,7 +44,7 @@ npm ci
 npm run check
 ```
 
-The check runs TypeScript validation, Vitest and the production build. The v0.8.5 review passed 106 tests across 16 files. Database-backed tests use PGlite.
+The check runs TypeScript validation, Vitest and the production build. The current v0.8.5 regression suite contains 115 tests across 16 files, including explicit checks for the evaluator-facing OpenAPI contract. The earlier release review passed 113 tests. Database-backed tests use PGlite.
 
 ### Start the full workflow
 
@@ -127,6 +127,8 @@ Use a fresh signature when retrying outside the window. Keep the same event ID f
 
 The service runs as one Node.js process with Fastify and a dispatch worker. Build with `npm ci && npm run build`, run `npm run db:migrate` against the intended database before serving traffic, then start with `npm start`. Render supplies PORT. Leave HOST unset on Render so the process binds to all interfaces.
 
+The free-tier deployment can take about a minute to wake after inactivity. A successful liveness check alone is not proof that storage is ready; wait for /ready to report both PostgreSQL and Redis as true. Check provider quota usage before additional simulations. The organizer-provided mock signing value belongs only in the evaluation deployment environment, never committed configuration.
+
 Evaluation mode allows public creation of synthetic actors. Use isolated data. Disabling evaluation also disables evaluation token authorization. Request limits reset on process restart. Payment events are simulated, and a refund event records work still required. ETAs use distance and fixed speed assumptions.
 
 [Order support](docs/support.md) · [Batching and limits](docs/bonus.md) · [Security and recovery checks](docs/phase11.md)
@@ -166,7 +168,7 @@ These are implementation, local verification and hosted evaluation results throu
 |---|---|---|
 | 21 Dec 2026 | ChatGPT | Requirement analysis, technical research, architecture evaluation and initial documentation assistance |
 | 22 Dec 2026 | ChatGPT and Codex | Generated and revised backend code, tests, simulator scripts and documentation. Assisted with debugging, performance tuning, isolated test runs, benchmark interpretation and review of deployment evidence. |
-| 23 Dec 2026 | Codex | Built the API-only client, grouped concurrent rider reads, added isolation and failure tests, measured runs with isolated storage, added GPS connection isolation and timing diagnostics, prepared controlled hosted profiles, reviewed successful and failed hosted runs and Render metrics, and updated benchmark documentation. |
+| 23 Dec 2026 | Codex | Built the API-only client, grouped concurrent rider reads, added isolation and failure tests, measured runs with isolated storage, added GPS connection isolation and timing diagnostics, prepared controlled hosted profiles, reviewed successful and failed hosted runs and Render metrics, and updated benchmark documentation. Added explicit evaluator API contract regression checks and release verification instructions. |
 
 The v0.8.2 review also used Codex for admin access, webhook documentation, ETA rounding, replay controls and regression tests.
 
