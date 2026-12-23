@@ -87,3 +87,21 @@ The local `npm run bonus:check` run passed all three scenarios.
 - GPS requests hit HTTP 429 with `Retry-After` while the route remained accessible.
 
 ![Bonus check output](bonus.png)
+
+
+## Final hosted release verification — 23 December 2026
+
+Tested application commit: `2bc12c0`.
+
+The post-deployment HTTP/SSE smoke test confirmed 12/12
+orders with six simulated riders, 12 GPS updates and
+176 API requests.
+
+All five functional checks passed, with zero reported
+errors, duplicate orders or observed capacity violations.
+
+Workload completion: 9.027 seconds.
+Total wall time: 11.240 seconds.
+First observed offer p95: 950 ms.
+
+[Raw final hosted smoke report](hosted-final-smoke-v085.json)
