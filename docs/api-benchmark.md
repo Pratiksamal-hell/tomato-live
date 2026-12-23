@@ -10,12 +10,20 @@ Follow the [setup instructions](../README.md) with Node 24, dedicated test stora
 |---|---:|---:|---:|
 | `npm run api:gps` | 0 | 100 | Three GPS rounds only |
 | `npm run api:smoke` | 12 | 6 | 6 s |
+| `node --env-file-if-exists=.env scripts/api-run.mjs intermediate` | 50 | 25 | 25 s |
+| `node --env-file-if-exists=.env scripts/api-run.mjs medium` | 100 | 50 | 50 s |
 | `npm run api:demo` | 200 | 100 | 90 s |
 | `npm run api:benchmark` | 300 | 100 | 100 s |
 
 The default target is http://127.0.0.1:3000. A local API can still use hosted Neon and Upstash. Check quotas and isolate the data first. The recorded benchmark used 7,608 HTTP requests. Storage operations have different counts. A run writes synthetic users, payments and orders that remain in storage. On failure the client attempts to finish pickups or cancel outstanding orders. This is best effort.
 
-For the project owner's deployment only, `npm run api:smoke -- --render` targets https://tomato-live-2wor.onrender.com. Set RENDER_PAYMENT_WEBHOOK_SECRET privately in the client environment to the evaluation webhook signing value. It is separate from the local payment secret. Redirects are disabled. The client refuses larger hosted profiles to limit unintended traffic. The evaluation hooks and published test signing value belong only on synthetic test infrastructure.
+For the project owner's deployment only, `npm run api:smoke -- --render` targets https://tomato-live-2wor.onrender.com. Set RENDER_PAYMENT_WEBHOOK_SECRET privately in the client environment to the evaluation webhook signing value. It is separate from the local payment secret. Redirects are disabled. After a successful smoke check, run `node scripts/api-run.mjs intermediate --render` once from the project root. It uses the same environment variable and fixed Render URL. After reviewing the intermediate report and storage usage, the next command is `node scripts/api-run.mjs medium --render`. The client rejects all other hosted profiles. The evaluation hooks and published test signing value belong only on synthetic test infrastructure.
+
+### Measure the hosted run
+
+Stop local servers that share the deployment’s storage. Wait at least 60 seconds after the previous simulation so its riders go offline. Check the Redis read and write totals before and after the run. The change includes other traffic and may lag. HTTP requests and Redis commands have different counts.
+
+The intermediate and medium profiles both schedule two orders per second. Medium doubles the rider count and duration while keeping the same order rate. Use each to check GPS timing, customer confirmations and request latency under a larger workload. The 120-second safety cutoff is the same as the benchmark. A pass alone cannot establish 300-order capacity. Check the target URL and keep the generated report for review before increasing load.
 
 ## Read the report
 
@@ -25,8 +33,12 @@ The client saves api-report-*.json in the project root and exits nonzero on fail
 - Ten customers and two restaurants participate. Each rider has two slots. Positions change every five seconds. A previous round still running at the next tick produces gps.overrun and fails the run. Check GPS request timings and database contention before retrying.
 - Every order must be created, paid, accepted by the restaurant, made ready, assigned, picked up, delivered and confirmed with the expected rider. Travel is simulated with a short delay. The client retries the first creation, replays its signed payment expecting 409, and races two accepts for one offer expecting one 200 and one 409.
 - One order also exercises the owner's tracking stream, location, ETA rounding, pickup support answer and tool names. Delivery must clear rider data, set ETA to zero and close the stream. This samples one subscription. It does not test 300 simultaneous streams.
-- firstObservedOfferMs starts before the READY request and ends when the client sees the offer. The target poll interval is three seconds for 100 riders and 750 ms for smoke. Slower rounds can extend that interval. Compare this metric only with other polling runs. The earlier SQL-assisted simulator measures a different interval.
+- firstObservedOfferMs starts before the READY request and ends when the client sees the offer. The target poll interval is three seconds for 25, 50 or 100 riders and 750 ms for smoke. Slower rounds can extend that interval. Compare this metric only with other polling runs. The earlier SQL-assisted simulator measures a different interval.
 - duplicateOrders flags multiple successful accepts or an order observed with different riders. The immediate-accept scenario also treats a replacement offer as an error. Use the [delivery replay](REPLAY.md) for intentional timeouts. overCapacityRiders tracks observed distinct orders from open offers and accepted work until delivery starts. Requests can cross in flight and polls can miss transient states. The [dispatch tests](../tests/dispatch.test.ts) separately exercise server-side constraints.
+
+### Interpreting GPS latency
+
+gpsRounds shows the slowest response in each round. gpsTiming summarizes all GPS responses with usable Server-Timing headers. Check measured against pings on a successful run. Responses without both stages count as missing. For each measured response, outsideHandlerMs subtracts authorization and the location write from elapsed client time, rounding negative noise to zero. This remainder can include scheduling, connection setup, transport, proxy queues, other server processing and reading the body. It cannot isolate network or CPU time. Percentiles describe separate distributions and should not be added or subtracted.
 
 ## Isolated measurements
 

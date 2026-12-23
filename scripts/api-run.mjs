@@ -1,20 +1,23 @@
 import {randomUUID,createHmac} from "node:crypto";
 import {setTimeout as sleep} from "node:timers/promises";
 import {writeFile} from "node:fs/promises";
-import {plan,stats,events,Audit,passed} from "./api-audit.mjs";
+import {plan,stats,events,Audit,passed,gpsBreakdown} from "./api-audit.mjs";
 
 const {base,name,orders,riders,window}=plan(process.argv.slice(2));
+console.log("Profile",name,"| Target",base,"| Orders",orders,"| Riders",riders);
 const secret=base.startsWith("https:")?process.env.RENDER_PAYMENT_WEBHOOK_SECRET:process.env.PAYMENT_WEBHOOK_SECRET;
 if(!secret)throw Error("Missing signing secret. See docs/api-benchmark.md");
 const now=()=>performance.now();
 const sessionStart=now();
 const samples=new Map(),jobs=new Map(),audit=new Audit(),inflight=new Set(),seen=new Set();
 const errors={},checks={},latencies=[];
-const gpsRounds=[];
+const gpsRounds=[],gpsPairs=[];
 function recordGps(headers,ms,round){
-  if(!round||ms<round.slowestMs)return;
+
   const timing=headers.get("server-timing")??"";
   const match=/^auth;dur=([0-9.]+), *location;dur=([0-9.]+)$/.exec(timing);
+  gpsPairs.push({ms,authMs:match?Number(match[1]):null,locationMs:match?Number(match[2]):null});
+  if(ms<round.slowestMs)return;
   round.slowestMs=ms;
   round.authMs=match?Number(match[1]):null;
   round.locationMs=match?Number(match[2]):null;
@@ -241,6 +244,7 @@ try{await main();}catch(e){error(reason(e));}
 Object.assign(report,{created:jobs.size,ready,assignments:audit.accepted.size,delivered,confirmed,
   lastConfirmedMs:Math.ceil(lastConfirmedMs),pings,rounds,gpsRounds,duplicateOrders:audit.duplicates.size,
   overCapacityRiders:audit.over.size,firstObservedOfferMs:stats(latencies),
+  gpsTiming:gpsBreakdown(gpsPairs),
   totalWallMs:Math.ceil(now()-sessionStart),
   requestCount:[...samples.values()].reduce((n,a)=>n+a.length,0),
   requestMs:Object.fromEntries([...samples].map(([k,v])=>[k,stats(v)]))});

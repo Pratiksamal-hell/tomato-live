@@ -2,14 +2,16 @@
 export const profiles={
   gps:{orders:0,riders:100,window:0},
   smoke:{orders:12,riders:6,window:6000},
+  intermediate:{orders:50,riders:25,window:25000},
+  medium:{orders:100,riders:50,window:50000},
   demo:{orders:200,riders:100,window:90000},
   benchmark:{orders:300,riders:100,window:100000}
 };
 export function plan(args){
   const [name,mode]=args;
   if(!Object.hasOwn(profiles,name)||args.length>2||(mode!==undefined&&mode!=="--render"))
-    throw Error("Use gps, smoke, demo or benchmark with optional --render");
-  if(mode && name!=="smoke")throw Error("Hosted runs are limited to smoke");
+    throw Error("Use gps, smoke, intermediate, medium, demo or benchmark with optional --render");
+  if(mode && !["smoke","intermediate","medium"].includes(name))throw Error("Hosted runs are limited to smoke, intermediate and medium");
   return {...profiles[name],name,base:mode?"https://tomato-live-2wor.onrender.com":"http://127.0.0.1:3000"};
 }
 export function stats(ms){
@@ -71,4 +73,13 @@ export function passed(r){
     r.pings===r.rounds*r.riders && !r.duplicateOrders && !r.overCapacityRiders &&
     ["idempotency","paymentReplay","acceptRace","support","tracking"].every(k=>r.checks[k]===true) &&
     !Object.keys(r.errors).length;
+}
+
+// Use paired measurements. Subtracting the percentiles of different requests is invalid.
+export function gpsBreakdown(pairs){
+  const measured=pairs.filter(p=>Number.isFinite(p.authMs)&&Number.isFinite(p.locationMs));
+  return {measured:measured.length,missing:pairs.length-measured.length,
+    authMs:stats(measured.map(p=>p.authMs)),
+    locationMs:stats(measured.map(p=>p.locationMs)),
+    outsideHandlerMs:stats(measured.map(p=>Math.max(0,p.ms-p.authMs-p.locationMs)))};
 }

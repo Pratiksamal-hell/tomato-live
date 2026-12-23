@@ -1,7 +1,7 @@
 import {it,expect} from "vitest";
-import {plan,Audit,stats,events,passed} from "../scripts/api-audit.mjs";
+import {plan,Audit,stats,events,passed,gpsBreakdown} from "../scripts/api-audit.mjs";
 
-it("keeps the three workloads local unless the hosted smoke flag is explicit",()=>{
+it("keeps all workloads local by default and rejects larger hosted profiles",()=>{
   expect(plan(["benchmark"])).toMatchObject({orders:300,riders:100,window:100000,base:"http://127.0.0.1:3000"});
   expect(plan(["demo"])).toMatchObject({orders:200,riders:100});
   expect(plan(["smoke","--render"]).orders).toBe(12);
@@ -73,4 +73,26 @@ it("keeps the 100-rider GPS preflight local and requires every ping within budge
     expect(passed({...r,...changes})).toBe(false);
   r.gpsRounds[0].durationMs++;
   expect(passed(r)).toBe(false);
+});
+
+it("allows the fixed 50-order run only on localhost or the explicit project host",()=>{
+  const workload={orders:50,riders:25,window:25000};
+  expect(plan(["intermediate"])).toMatchObject({...workload,base:"http://127.0.0.1:3000"});
+  expect(plan(["intermediate","--render"])).toMatchObject({...workload,base:"https://tomato-live-2wor.onrender.com"});
+  for(const args of [["intermediate","https://example.org"],["intermediate","--render","extra"],["benchmark","--render"],["demo","--render"],["gps","--render"]])
+    expect(()=>plan(args)).toThrow();
+});
+
+it("keeps medium on the two fixed targets and preserves two orders per second",()=>{
+  const local=plan(["medium"]);
+  expect(local).toMatchObject({orders:100,riders:50,window:50000,base:"http://127.0.0.1:3000"});
+  expect(plan(["medium","--render"])).toEqual({...local,base:"https://tomato-live-2wor.onrender.com"});
+  expect(()=>plan(["medium","https://example.com"])).toThrow();
+  expect(()=>plan(["medium","--render","extra"])).toThrow();
+});
+it("pairs GPS stage measurements per response and excludes missing headers",()=>{
+  const result=gpsBreakdown([{ms:150,authMs:90,locationMs:10},{ms:140,authMs:10,locationMs:90},
+    {ms:600,authMs:null,locationMs:null}]);
+  expect(result).toMatchObject({measured:2,missing:1,outsideHandlerMs:{p50:40,max:50}});
+  expect(gpsBreakdown([]).authMs).toBeNull();
 });
