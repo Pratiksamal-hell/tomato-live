@@ -5,6 +5,8 @@ import { execFileSync } from "node:child_process";
 import { expect, it } from "vitest";
 import { auditHistory, knownValues } from "../scripts/secret-audit.mjs";
 
+// Real Git subprocesses can be slower on Windows under parallel test load.
+const GIT_TEST_TIMEOUT_MS = 20_000;
 const mock="example-"+ "synthetic-"+ "value-73921";
 const encoded="demo%40password-73921";
 const env={
@@ -36,6 +38,7 @@ it("collects exact known values and encoded/decoded database password without re
   expect(k.missing).toContain("GEMINI_API_KEY");
   expect(knownValues({JWT_SECRET:"a\nb"}).skipped).toContain("JWT_SECRET");
 });
+
 it("finds a credential that was removed from HEAD without returning credential text",()=>repo(cwd=>{
   commit(cwd,"first commit contains "+mock+"\n");
   commit(cwd,"safe current version\n");
@@ -45,9 +48,10 @@ it("finds a credential that was removed from HEAD without returning credential t
   expect(result.matches[0]).toMatch(/README\.md/);
   expect(JSON.stringify(result)).not.toContain(mock);
   expect(result.complete).toBe(true);
-}));
+}), GIT_TEST_TIMEOUT_MS);
+
 it("reports no matches for known values and distinguishes incomplete coverage",()=>repo(cwd=>{
   commit(cwd,"nothing sensitive\n");
   expect(auditHistory(cwd,env)).toMatchObject({commits:1,matches:[],complete:true});
   expect(auditHistory(cwd,{JWT_SECRET:env.JWT_SECRET})).toMatchObject({matches:[],complete:false});
-}));
+}), GIT_TEST_TIMEOUT_MS);

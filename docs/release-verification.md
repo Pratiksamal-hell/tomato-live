@@ -61,3 +61,23 @@ The built-in recording was collected from an isolated earlier v0.8.2 HTTP/SSE in
 - The worker retries unavailable riders and dependency failures with delayed scheduling. Persistent failures are not automatically dead-lettered. See the [design trade-offs](../ARCHITECTURE.md#design-trade-offs) for operational limitations and future integrity checks.
 - The live service runs on free-tier infrastructure. Cold starts, quota exhaustion and maintenance can affect availability. Check Render, Neon and Upstash on the judging dates. There is no always-on or future-uptime guarantee.
 - The 300-order hosted API run and bonus checks passed on 23 December. Official scoring remains pending. The code has not been certified for unrestricted production use.
+
+## 6. Clean-room verification — 24 December 2026
+
+A fresh GitHub clone of commit `fb91641` was tested on Windows
+without copying existing dependencies or local credentials.
+
+- Clean dependency installation using `npm ci --include=dev` succeeded.
+- The initial test run passed 124/125 tests. One Git-history audit
+  test exceeded Vitest's default five-second timeout.
+- Applied a targeted 20-second timeout to the two Git-subprocess
+  tests without changing their security assertions.
+- After the correction, all 125 tests across 18 files passed.
+  TypeScript validation and the production build also passed.
+- Production-only and full npm dependency audits both reported
+  zero known vulnerabilities at the time of verification.
+- All three saved benchmark and smoke reports passed offline
+  revalidation, without consuming hosted workload resources.
+
+No production application logic, database schema, API contract
+or deployment configuration was changed during this correction.
