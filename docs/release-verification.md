@@ -81,3 +81,82 @@ without copying existing dependencies or local credentials.
 
 No production application logic, database schema, API contract
 or deployment configuration was changed during this correction.
+
+
+## 25 December 2026 — Final acceptance review
+
+Release version: v0.8.5
+
+Reviewed baseline commit: `2f5a4db`.
+
+### Verification results
+
+| Check | Observed result |
+|---|---|
+| Git working tree | Clean |
+| Local and remote HEAD | Identical |
+| Automated tests | 125/125 passed across 18 files |
+| TypeScript and production build | Passed |
+| Known-value credential audit | 31 reachable commits checked; no matches for loaded credential values |
+| Credential audit exit code | 0 |
+| Hosted liveness | OK |
+| Hosted PostgreSQL and Redis readiness | Both true |
+| Mandatory OpenAPI paths | 10/10 present |
+| OpenAPI verification exit code | 0 |
+
+### Recorded workload evidence revalidation
+
+All three existing reports passed offline validation on
+25 December using the repository's API audit helper.
+
+| Evidence | Orders confirmed | Riders | Total wall time |
+|---|---:|---:|---:|
+| Hosted benchmark | 300 | 100 | 109.746 seconds |
+| Final hosted smoke | 12 | 6 | 11.240 seconds |
+| Local order-lifecycle smoke | 12 | 6 | 7.598 seconds |
+
+Each report recorded no errors, duplicate orders or
+over-capacity riders.
+
+Evidence files:
+
+- [Hosted benchmark](evidence/hosted-benchmark-v085.json)
+- [Final hosted smoke](evidence/hosted-final-smoke-v085.json)
+- [Local lifecycle smoke](evidence/local-order-lifecycle-smoke-v085.json)
+
+These are previously recorded workloads, not new load tests
+performed on 25 December. The 300-order hosted benchmark
+predates the final rider-identity lifecycle correction.
+The later hosted smoke and local regression evidence cover
+the corrected application.
+
+### Reproduce the evidence check
+
+From the repository root, run the following read-only command:
+
+```cmd
+node --input-type=module -e "import {readFileSync} from 'node:fs';import {passed} from './scripts/api-audit.mjs';for(const name of ['hosted-benchmark-v085.json','hosted-final-smoke-v085.json','local-order-lifecycle-smoke-v085.json']){const r=JSON.parse(readFileSync('docs/evidence/'+name,'utf8'));const ok=passed(r);console.log(name,{pass:ok,confirmed:r.confirmed,riders:r.riders,wallSeconds:r.totalWallMs/1000,errors:r.errors,duplicateOrders:r.duplicateOrders,overCapacityRiders:r.overCapacityRiders});if(ok===false)process.exitCode=1}"
+```
+
+### Acceptance scope
+
+No new application defects were identified during the checks
+performed today. No additional full hosted benchmark was
+executed, preserving resources for official evaluation.
+
+The credential audit excludes unknown or rotated credentials
+and values not supplied to the scanner. The hosted payment
+secret and Gemini API key were not configured in today's
+local audit environment.
+
+OpenAPI verification confirms the presence of the required
+operation declarations, not independently demonstrated
+functional behavior of every operation.
+
+Official evaluation remains pending. Free-tier availability,
+approximate ETA, persistent dispatch retries, process-local
+rate limiting and local intent classification remain documented
+operating limitations.
+
+The acceptance record does not represent production
+certification or guaranteed availability.
